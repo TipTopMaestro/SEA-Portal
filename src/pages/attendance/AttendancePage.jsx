@@ -135,7 +135,6 @@ const AttendancePage = () => {
     <div className="space-y-6">
       {/* Hero banner */}
       <HeroBanner
-        eyebrow="Module 4 • Live Attendance"
         title="Check in."
         highlight="Level up."
         subtitle={

@@ -120,7 +120,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
                       />
                       <span>{item.label}</span>
                     </div>
-                    {item.badge && (
+                    {/* {item.badge && (
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded font-mono uppercase ${
                           isActive
@@ -130,7 +130,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
                       >
                         {item.badge}
                       </span>
-                    )}
+                    )} */}
                   </>
                 )}
               </NavLink>

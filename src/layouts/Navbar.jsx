@@ -58,8 +58,8 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
         </button>
 
         <Link to="/dashboard" className="flex items-center gap-1.5 sm:gap-2.5 group">
-          <div className="hidden min-[380px]:flex shrink-0 w-9 h-9 rounded-xl bg-white border border-slate-200 p-1 shadow-xs group-hover:border-blue-300 group-hover:shadow-blue-500/10 transition-all items-center justify-center overflow-hidden">
-            <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain group-hover:scale-105 transition-transform rounded-md" />
+          <div className="hidden min-[380px]:flex shrink-0 w-9 h-9 rounded-lg bg-white border border-slate-200 p-0 shadow-xs group-hover:border-blue-300 group-hover:shadow-blue-500/10 transition-all items-center justify-center overflow-hidden">
+            <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain group-hover:scale-105 transition-transform rounded-lg" />
           </div>
           <div>
             <div className="flex items-center gap-2">
