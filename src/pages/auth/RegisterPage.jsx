@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import dnscLogo from '../../assets/dnscLogo.png';
+import seaLogo from '../../assets/SEALOGO.jpg';
 import { ArrowRight, UserPlus } from 'lucide-react';
 import { INITIAL_GAMES } from '../../services/mockData';
 
@@ -99,7 +99,7 @@ const RegisterPage = () => {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-2xl text-center z-10 mb-6">
         <div className="mx-auto w-14 h-14 rounded-2xl bg-white border border-slate-200 p-1.5 shadow-md shadow-blue-500/10 flex items-center justify-center">
-          <img src={dnscLogo} alt="DNSC Logo" className="w-full h-full object-contain" />
+          <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain" />
         </div>
         <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-wider">
           JOIN THE ACADEMY ROSTER
