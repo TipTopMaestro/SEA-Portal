@@ -27,11 +27,12 @@ import {
 } from 'lucide-react';
 
 const FinancePage = () => {
-  const { user: currentUser, role, ROLES } = useAuth();
+  const { user: currentUser, role, PERMISSIONS, can } = useAuth();
   const { showToast } = useNotification();
 
   const [inflows, setInflows] = useState([]);
   const [disbursements, setDisbursements] = useState([]);
+  const [ledger, setLedger] = useState([]);
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('all');
   const [activeTab, setActiveTab] = useState('disbursements');
@@ -48,13 +49,18 @@ const FinancePage = () => {
   const [rejectingId, setRejectingId] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
 
-  const isFinanceOfficer = role === ROLES.FINANCE_OFFICER;
-  const isExecutive = role === ROLES.EXECUTIVE;
-  const canManageFinance = isFinanceOfficer || isExecutive;
+  const canRecordInflow = can(PERMISSIONS.RECORD_INFLOW);
+  const canRequestDisbursement = can(PERMISSIONS.REQUEST_DISBURSEMENT);
+  const canFinanceVerify = can(PERMISSIONS.FINANCE_VERIFY_DISBURSEMENT);
+  const canExecutiveSign = can(PERMISSIONS.EXECUTIVE_SIGN_DISBURSEMENT);
+  const canReleaseDisbursement = can(PERMISSIONS.RELEASE_DISBURSEMENT);
+  const canRejectDisbursement = can(PERMISSIONS.REJECT_DISBURSEMENT);
+  const canExportFinance = can(PERMISSIONS.EXPORT_FINANCE_REPORTS);
 
   const loadData = () => {
     setInflows(portalService.getFinanceInflows());
     setDisbursements(portalService.getDisbursements());
+    setLedger(portalService.getFinancialLedger());
     setEvents(portalService.getFinanceEvents());
   };
 
@@ -66,18 +72,28 @@ const FinancePage = () => {
     || (selectedEventId === 'unassigned' ? !item.eventId : item.eventId === selectedEventId);
   const ledgerInflows = inflows.filter(isInSelectedLedger);
   const ledgerDisbursements = disbursements.filter(isInSelectedLedger);
+  const filteredLedgerEntries = ledger.filter((entry) => {
+    if (!isInSelectedLedger(entry)) return false;
+    const matchesSearch =
+      entry.title.toLowerCase().includes(search.toLowerCase()) ||
+      entry.category.toLowerCase().includes(search.toLowerCase()) ||
+      (entry.referenceNo || '').toLowerCase().includes(search.toLowerCase());
+    return matchesSearch;
+  });
   const selectedEvent = events.find((event) => event.id === selectedEventId);
   const selectedLedgerTitle = selectedEvent?.title
     || (selectedEventId === 'unassigned' ? 'General / Unassigned' : 'All Events');
 
-  // Financial Metrics for the selected event ledger
-  const totalInflowsAmount = ledgerInflows.reduce((sum, item) => sum + Number(item.amount), 0);
-  const totalDisbursedAmount = ledgerDisbursements
-    .filter((d) => d.status === 'disbursed')
+  // Financial Metrics derived from the Financial Ledger
+  const totalInflowsAmount = filteredLedgerEntries
+    .filter((e) => e.type === 'credit')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const totalDisbursedAmount = filteredLedgerEntries
+    .filter((e) => e.type === 'debit')
     .reduce((sum, d) => sum + Number(d.amount), 0);
   const netTreasuryBalance = totalInflowsAmount - totalDisbursedAmount;
   const pendingApprovalsCount = ledgerDisbursements.filter(
-    (d) => d.status === 'submitted' || d.status === 'finance_approved' || d.status === 'executive_signed'
+    (d) => d.status === 'submitted' || d.status === 'finance_approved'
   ).length;
 
   // Filtered disbursements
@@ -114,7 +130,7 @@ const FinancePage = () => {
   const handleExecutiveSign = (id) => {
     try {
       portalService.executiveSignDisbursement(id, currentUser);
-      showToast('Executive Officer signed disbursement voucher! Ready for payout.', 'success');
+      showToast('Final approval granted! Financial ledger automatically updated.', 'success');
       loadData();
     } catch (err) {
       showToast(err.message, 'error');
@@ -169,7 +185,7 @@ const FinancePage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {canManageFinance && (
+          {canRecordInflow && (
             <button
               onClick={() => setIsInflowModalOpen(true)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold uppercase tracking-wider font-display border border-slate-300 transition-all cursor-pointer shadow-2xs"
@@ -179,27 +195,39 @@ const FinancePage = () => {
             </button>
           )}
 
-          <button
-            onClick={() => setIsDisbursementModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white text-xs font-semibold uppercase tracking-wider font-display shadow-md shadow-blue-500/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Request Disbursement</span>
-          </button>
+          {canRequestDisbursement && (
+            <button
+              onClick={() => setIsDisbursementModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white text-xs font-semibold uppercase tracking-wider font-display shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Request Disbursement</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setIsPdfModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold uppercase tracking-wider font-display border border-blue-200 transition-all cursor-pointer shadow-2xs"
-          >
-            <FileText className="w-4 h-4 text-blue-600" />
-            <span>View PDF Report</span>
-          </button>
+          {canExportFinance && (
+            <>
+              <button
+                onClick={() => setIsPdfModalOpen(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold uppercase tracking-wider font-display border border-blue-200 transition-all cursor-pointer shadow-2xs"
+              >
+                <FileText className="w-4 h-4 text-blue-600" />
+                <span>View PDF Report</span>
+              </button>
 
-          <ExportButton
-            data={activeTab === 'disbursements' ? ledgerDisbursements : ledgerInflows}
-            filename={`${selectedLedgerTitle.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}_${activeTab}`}
-            label="Export Data"
-          />
+              <ExportButton
+                data={
+                  activeTab === 'disbursements'
+                    ? ledgerDisbursements
+                    : activeTab === 'inflows'
+                    ? ledgerInflows
+                    : filteredLedgerEntries
+                }
+                filename={`${selectedLedgerTitle.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}_${activeTab}`}
+                label="Export Data"
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -283,7 +311,19 @@ const FinancePage = () => {
             }`}
           >
             <Coins className="w-4 h-4" />
-            <span>Cash Inflows Ledger ({ledgerInflows.length})</span>
+            <span>Cash Inflows ({ledgerInflows.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('ledger')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+              activeTab === 'ledger'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+            }`}
+          >
+            <Building className="w-4 h-4" />
+            <span>Financial Ledger ({filteredLedgerEntries.length})</span>
           </button>
         </div>
 
@@ -333,8 +373,8 @@ const FinancePage = () => {
               icon={Receipt}
               title="No Disbursement Requests"
               description="There are no disbursement vouchers matching the search criteria."
-              actionLabel="Create Disbursement Request"
-              onAction={() => setIsDisbursementModalOpen(true)}
+              actionLabel={canRequestDisbursement ? 'Create Disbursement Request' : undefined}
+              onAction={canRequestDisbursement ? () => setIsDisbursementModalOpen(true) : undefined}
             />
           ) : (
             filteredDisbursements.map((d) => {
@@ -401,7 +441,7 @@ const FinancePage = () => {
                     {/* RBAC Action Controls */}
                     <div className="flex items-center gap-2">
                       {/* Step 1 to 2: Finance Officer Verification */}
-                      {isSubmitted && (isFinanceOfficer || isExecutive) && (
+                      {isSubmitted && canFinanceVerify && (
                         <button
                           onClick={() => handleFinanceApprove(d.id)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold font-display uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
@@ -412,7 +452,7 @@ const FinancePage = () => {
                       )}
 
                       {/* Step 2 to 3: Executive Officer Sign-Off */}
-                      {isFinanceApproved && isExecutive && (
+                      {isFinanceApproved && canExecutiveSign && (
                         <button
                           onClick={() => handleExecutiveSign(d.id)}
                           className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 text-white text-xs font-semibold font-display uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
@@ -423,7 +463,7 @@ const FinancePage = () => {
                       )}
 
                       {/* Step 3 to 4: Disbursement Payout */}
-                      {isExecutiveSigned && canManageFinance && (
+                      {isExecutiveSigned && canReleaseDisbursement && (
                         <button
                           onClick={() => handleMarkDisbursed(d.id)}
                           className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white text-xs font-semibold font-display tracking-wider transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
@@ -434,7 +474,7 @@ const FinancePage = () => {
                       )}
 
                       {/* Reject button */}
-                      {!isDisbursed && !isRejected && canManageFinance && (
+                      {!isDisbursed && !isRejected && canRejectDisbursement && (
                         <button
                           onClick={() => handleOpenReject(d.id)}
                           className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-300 hover:border-rose-300 text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer shadow-2xs"
@@ -513,6 +553,64 @@ const FinancePage = () => {
         </div>
       )}
 
+      {/* View: Unified Financial Ledger */}
+      {activeTab === 'ledger' && (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="p-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
+                Automated Financial Ledger (Credits &amp; Approved Debits)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Entries are posted automatically upon inflow recording or final executive approval, with duplicate-entry protection.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500 font-display uppercase tracking-wider text-[11px]">
+                  <th className="py-3 px-4 font-bold">Date</th>
+                  <th className="py-3 px-4 font-bold">Particulars &amp; Event</th>
+                  <th className="py-3 px-4 font-bold">Category</th>
+                  <th className="py-3 px-4 font-bold">Reference</th>
+                  <th className="py-3 px-4 font-bold">Approved By</th>
+                  <th className="py-3 px-4 font-bold text-right">Amount (PHP)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredLedgerEntries.map((entry) => (
+                  <tr key={entry.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3 px-4 font-mono text-slate-500">{entry.date}</td>
+                    <td className="py-3 px-4">
+                      <div className="font-bold text-slate-900 font-display">{entry.title}</div>
+                      <div className="text-[10px] text-blue-600">{entry.eventTitle}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-mono border border-slate-200">
+                        {entry.category}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-slate-600">{entry.referenceNo}</td>
+                    <td className="py-3 px-4 text-slate-700">{entry.approvedBy}</td>
+                    <td className="py-3 px-4 text-right">
+                      <span
+                        className={`font-extrabold font-display text-sm ${
+                          entry.type === 'credit' ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {entry.type === 'credit' ? '+' : '-'}₱
+                        {Number(entry.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Record Inflow Modal */}
       <CashInflowModal
         key={`inflow-${selectedEventId}`}
@@ -573,7 +671,7 @@ const FinancePage = () => {
             />
           </div>
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => setRejectingId(null)}

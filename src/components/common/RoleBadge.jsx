@@ -1,8 +1,14 @@
 import React from 'react';
-import { Shield, Gamepad2, Coins, User } from 'lucide-react';
+import { Shield, ShieldCheck, Gamepad2, Coins, User } from 'lucide-react';
 
 const RoleBadge = ({ role, size = 'sm', showIcon = true }) => {
   const configs = {
+    admin: {
+      label: 'Administrator',
+      icon: ShieldCheck,
+      classes: 'bg-rose-50 text-rose-700 border-rose-200',
+      iconColor: 'text-rose-600',
+    },
     executive: {
       label: 'Executive Officer',
       icon: Shield,

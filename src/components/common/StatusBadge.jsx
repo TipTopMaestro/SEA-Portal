@@ -8,14 +8,14 @@ const StatusBadge = ({ status }) => {
   let classes = 'bg-slate-100 text-slate-700 border-slate-200';
   let Icon = Clock;
 
-  // Dues status
-  if (norm === 'paid' || norm === 'verified present' || norm === 'accepted' || norm === 'disbursed') {
+  // Dues & Account status
+  if (norm === 'paid' || norm === 'verified present' || norm === 'accepted' || norm === 'disbursed' || norm === 'approved' || norm === 'posted') {
     classes = 'bg-emerald-50 text-emerald-700 border-emerald-200';
     Icon = CheckCircle2;
   } else if (norm === 'pending' || norm === 'submitted' || norm === 'under review') {
     classes = 'bg-amber-50 text-amber-700 border-amber-200';
     Icon = Clock;
-  } else if (norm === 'unpaid' || norm === 'rejected' || norm === 'cancelled') {
+  } else if (norm === 'unpaid' || norm === 'rejected' || norm === 'cancelled' || norm === 'deactivated') {
     classes = 'bg-rose-50 text-rose-700 border-rose-200';
     Icon = XCircle;
   } else if (norm === 'shortlisted' || norm === 'finance_approved' || norm === 'scheduled') {

@@ -4,6 +4,7 @@ import { portalService } from '../../services/portalService';
 import { useNotification } from '../../context/NotificationContext';
 import DigitalMemberCard from '../../components/membership/DigitalMemberCard';
 import DuesUpdateModal from '../../components/membership/DuesUpdateModal';
+import MemberHistoryModal from '../../components/hr/MemberHistoryModal';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import RoleBadge from '../../components/common/RoleBadge';
@@ -16,28 +17,35 @@ import {
   CheckCircle,
   AlertCircle,
   Clock,
-  Send
+  Send,
+  History
 } from 'lucide-react';
 
 const MembershipPage = () => {
-  const { user: currentUser, role, ROLES, refreshUser } = useAuth();
+  const { user: currentUser, role, ROLES, PERMISSIONS, can, refreshUser } = useAuth();
   const { showToast } = useNotification();
 
   const [users, setUsers] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedUserForDues, setSelectedUserForDues] = useState(null);
   const [isDuesModalOpen, setIsDuesModalOpen] = useState(false);
+  const [historyUser, setHistoryUser] = useState(null);
 
   // Student Payment submission modal
   const [isPayProofModalOpen, setIsPayProofModalOpen] = useState(false);
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentChannel, setPaymentChannel] = useState('GCash');
 
-  const canManageDues = role === ROLES.FINANCE_OFFICER || role === ROLES.EXECUTIVE;
+  const canViewRoster = can(PERMISSIONS.VIEW_MEMBER_ROSTER);
+  const canManageDues = can(PERMISSIONS.MANAGE_DUES);
+  const canExportMembers = can(PERMISSIONS.EXPORT_ORG_MEMBERS);
+  const canViewMemberHistory = can(PERMISSIONS.VIEW_MEMBER_HISTORY);
 
   const loadData = () => {
     setUsers(portalService.getUsers());
+    setPayments(portalService.getMembershipPayments());
   };
 
   useEffect(() => {
@@ -74,7 +82,15 @@ const MembershipPage = () => {
     }
 
     try {
-      portalService.updateUserDuesStatus(currentUser.id, 'pending', currentUser);
+      portalService.submitMembershipPayment(
+        currentUser.id,
+        {
+          amount: 200,
+          paymentMethod: paymentChannel,
+          referenceNo: paymentRef,
+        },
+        currentUser
+      );
       showToast('Payment proof submitted! Finance Officer will verify shortly.', 'success');
       setIsPayProofModalOpen(false);
       setPaymentRef('');
@@ -85,62 +101,72 @@ const MembershipPage = () => {
     }
   };
 
+  const myPayments = payments.filter(
+    (p) => p.userId === currentUser?.id || p.studentId === currentUser?.studentId
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 font-bold">
+            {/* <span className="text-xs font-mono uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 font-bold">
               Module 2 • Membership & Roster
-            </span>
+            </span> */}
             <RoleBadge role={role} size="xs" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
             Registration & Membership Dues Portal
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-            Track student varsity profiles, digital credential passes, and semester organizational dues settlements.
+            {canViewRoster
+              ? 'Track student varsity profiles, digital credential passes, and semester organizational dues settlements.'
+              : 'View your personal digital varsity pass, membership standing, and payment status.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <ExportButton data={users} filename="dnsc_membership_dues" label="Export Dues Report" />
-        </div>
+        {canExportMembers && (
+          <div className="flex items-center gap-2">
+            <ExportButton data={users} filename="dnsc_membership_dues" label="Export Dues Report" />
+          </div>
+        )}
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Total Academy Members"
-          value={totalMembers}
-          subtitle="Enrolled students"
-          icon={Users}
-          color="blue"
-        />
-        <StatCard
-          title="Dues Collected"
-          value={`₱${totalRevenueCollected.toLocaleString()}`}
-          subtitle={`${paidCount} of ${totalMembers} paid`}
-          icon={CreditCard}
-          trend={`${Math.round((paidCount / (totalMembers || 1)) * 100)}%`}
-          color="emerald"
-        />
-        <StatCard
-          title="Pending Verification"
-          value={pendingCount}
-          subtitle="Awaiting officer audit"
-          icon={Clock}
-          color="amber"
-        />
-        <StatCard
-          title="Unpaid Members"
-          value={unpaidCount}
-          subtitle="₱200/semester"
-          icon={AlertCircle}
-          color="purple"
-        />
-      </div>
+      {/* Org-Wide KPI Cards (Officers Only - hidden from general members) */}
+      {canViewRoster && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            title="Total Academy Members"
+            value={totalMembers}
+            subtitle="Enrolled students"
+            icon={Users}
+            color="blue"
+          />
+          <StatCard
+            title="Dues Collected"
+            value={`₱${totalRevenueCollected.toLocaleString()}`}
+            subtitle={`${paidCount} of ${totalMembers} paid`}
+            icon={CreditCard}
+            trend={`${Math.round((paidCount / (totalMembers || 1)) * 100)}%`}
+            color="emerald"
+          />
+          <StatCard
+            title="Pending Verification"
+            value={pendingCount}
+            subtitle="Awaiting officer audit"
+            icon={Clock}
+            color="amber"
+          />
+          <StatCard
+            title="Unpaid Members"
+            value={unpaidCount}
+            subtitle="₱200/semester"
+            icon={AlertCircle}
+            color="purple"
+          />
+        </div>
+      )}
 
       {/* Two Column Layout: Student Digital Card on Left + Payment Status / Info on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -245,10 +271,31 @@ const MembershipPage = () => {
               </button>
             )}
           </div>
+
+          {myPayments.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-bold block">
+                My Payment Records
+              </span>
+              {myPayments.slice(0, 3).map((p) => (
+                <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-semibold text-slate-800">₱{p.amount} • {p.paymentMethod}</span>
+                    <span className="text-[11px] text-slate-500 font-mono block">
+                      Ref: {p.referenceNo} • Submitted: {p.submittedAt}
+                      {p.verifiedBy ? ` • Verified by ${p.verifiedBy}` : ''}
+                    </span>
+                  </div>
+                  <StatusBadge status={p.status} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Roster & Dues Tracking Table */}
+      {/* Roster & Dues Tracking Table (Authorized Officers Only) */}
+      {canViewRoster && (
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/70">
           <div>
@@ -340,18 +387,25 @@ const MembershipPage = () => {
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      {canManageDues ? (
-                        <button
-                          onClick={() => handleOpenDuesModal(u)}
-                          className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer shadow-2xs"
-                        >
-                          Verify Dues
-                        </button>
-                      ) : (
-                        <span className="text-slate-400 font-mono text-[11px]">
-                          Audit Only
-                        </span>
-                      )}
+                      <div className="inline-flex items-center gap-1.5">
+                        {canViewMemberHistory && (
+                          <button
+                            onClick={() => setHistoryUser(u)}
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <History className="w-3 h-3" />
+                            <span>History</span>
+                          </button>
+                        )}
+                        {canManageDues && (
+                          <button
+                            onClick={() => handleOpenDuesModal(u)}
+                            className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer shadow-2xs"
+                          >
+                            Verify Dues
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -360,13 +414,23 @@ const MembershipPage = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* Dues Update Modal for Officers */}
       <DuesUpdateModal
         isOpen={isDuesModalOpen}
         onClose={() => setIsDuesModalOpen(false)}
         targetUser={selectedUserForDues}
-        onUpdated={loadData}
+        onUpdated={() => {
+          loadData();
+          refreshUser();
+        }}
+      />
+
+      <MemberHistoryModal
+        isOpen={!!historyUser}
+        onClose={() => setHistoryUser(null)}
+        targetUser={historyUser}
       />
 
       {/* Student Submit Proof Modal */}
@@ -417,7 +481,7 @@ const MembershipPage = () => {
             />
           </div>
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => setIsPayProofModalOpen(false)}

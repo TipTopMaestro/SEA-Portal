@@ -37,8 +37,8 @@ const OfficerActivityLog = ({ logs = [] }) => {
       {/* Header & Controls */}
       <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/70">
         <div>
-          <div className="flex items-center gap-2">
-            <History className="w-5 h-5 text-blue-600" />
+          <div className="flex flex-wrap items-center gap-2">
+            <History className="w-5 h-5 shrink-0 text-blue-600" />
             <h3 className="text-base font-bold text-slate-900 font-display">
               Officer Audit & Activity Log
             </h3>
@@ -50,7 +50,7 @@ const OfficerActivityLog = ({ logs = [] }) => {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Search */}
-          <div className="relative">
+          <div className="relative max-w-full">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
@@ -99,7 +99,7 @@ const OfficerActivityLog = ({ logs = [] }) => {
 
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-slate-900 font-display">
                         {log.officerName}
                       </span>

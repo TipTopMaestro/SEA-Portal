@@ -1,29 +1,50 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
 import RoleBadge from '../../components/common/RoleBadge';
+import StatusBadge from '../../components/common/StatusBadge';
 import RoleAssignModal from '../../components/hr/RoleAssignModal';
+import AccountEditModal from '../../components/hr/AccountEditModal';
+import MemberHistoryModal from '../../components/hr/MemberHistoryModal';
 import OfficerActivityLog from '../../components/hr/OfficerActivityLog';
 import ExportButton from '../../components/common/ExportButton';
+import Modal from '../../components/common/Modal';
 import {
   UserCheck,
   ShieldAlert,
   Search,
   UserCog,
   CheckCircle,
-  HelpCircle
+  HelpCircle,
+  Edit3,
+  Power,
+  History,
+  Check,
+  X
 } from 'lucide-react';
 
 const HRManagementPage = () => {
-  const { role, ROLES } = useAuth();
+  const { user: currentUser, role, ROLES, PERMISSIONS, can } = useAuth();
+  const { showToast } = useNotification();
   const [users, setUsers] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [accountStatusFilter, setAccountStatusFilter] = useState('all');
   const [selectedUser, setSelectedUser] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
 
-  const isExecutive = role === ROLES.EXECUTIVE;
+  const canApproveAccounts = can(PERMISSIONS.APPROVE_ACCOUNTS);
+  const canEditAccounts = can(PERMISSIONS.EDIT_ACCOUNTS);
+  const canDeactivateAccounts = can(PERMISSIONS.DEACTIVATE_ACCOUNTS);
+  const canAssignAnyRole = can(PERMISSIONS.ASSIGN_ANY_ROLE);
+  const canAssignOfficerRoles = can(PERMISSIONS.ASSIGN_OFFICER_ROLES);
+  const canManageAccounts = canApproveAccounts || canEditAccounts || canAssignOfficerRoles;
 
   const loadData = () => {
     setUsers(portalService.getUsers());
@@ -35,18 +56,75 @@ const HRManagementPage = () => {
   }, []);
 
   const handleOpenAssignModal = (targetUser) => {
-    if (!isExecutive) return;
+    if (!canAssignOfficerRoles) return;
+    if (targetUser.role === ROLES.ADMIN && !canAssignAnyRole) return;
     setSelectedUser(targetUser);
     setIsModalOpen(true);
   };
 
+  const handleOpenEditModal = (targetUser) => {
+    if (!canEditAccounts) return;
+    setSelectedUser(targetUser);
+    setIsEditOpen(true);
+  };
+
+  const handleOpenHistoryModal = (targetUser) => {
+    setSelectedUser(targetUser);
+    setIsHistoryOpen(true);
+  };
+
+  const handleApproveAccount = (targetUser) => {
+    if (!window.confirm(`Approve registration for ${targetUser.name} (${targetUser.studentId})?`)) return;
+    try {
+      portalService.approveUserAccount(targetUser.id, currentUser);
+      showToast(`Approved ${targetUser.name}'s account.`, 'success');
+      loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleConfirmReject = (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    try {
+      portalService.rejectUserAccount(rejectTarget.id, rejectReason, currentUser);
+      showToast(`Rejected ${rejectTarget.name}'s registration.`, 'info');
+      setRejectTarget(null);
+      setRejectReason('');
+      loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleToggleActivation = (targetUser) => {
+    const isDeactivated = targetUser.accountStatus === 'deactivated';
+    const actionLabel = isDeactivated ? 'reactivate' : 'deactivate';
+    if (!window.confirm(`Are you sure you want to ${actionLabel} ${targetUser.name}'s account?`)) return;
+    try {
+      portalService.toggleUserActivation(targetUser.id, currentUser);
+      showToast(
+        `${isDeactivated ? 'Reactivated' : 'Deactivated'} ${targetUser.name}'s account.`,
+        'success'
+      );
+      loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const pendingAccountsCount = users.filter((u) => (u.accountStatus || 'approved') === 'pending').length;
+
   const filteredUsers = users.filter((u) => {
+    const status = u.accountStatus || 'approved';
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
+    const matchesStatus = accountStatusFilter === 'all' || status === accountStatusFilter;
     const matchesSearch =
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.ign.toLowerCase().includes(search.toLowerCase()) ||
       u.studentId.toLowerCase().includes(search.toLowerCase());
-    return matchesRole && matchesSearch;
+    return matchesRole && matchesStatus && matchesSearch;
   });
 
   return (
@@ -55,9 +133,9 @@ const HRManagementPage = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 font-bold">
+            {/* <span className="text-xs font-mono uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 font-bold">
               Module 1 • Personnel & Clearance
-            </span>
+            </span> */}
             <RoleBadge role={role} size="xs" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
@@ -73,8 +151,8 @@ const HRManagementPage = () => {
         </div>
       </div>
 
-      {/* Role Restriction Banner if Not Executive */}
-      {!isExecutive && (
+      {/* Role Restriction Banner if Not Admin/Executive */}
+      {!canManageAccounts && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-amber-800 shadow-2xs">
           <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div className="text-xs">
@@ -83,8 +161,26 @@ const HRManagementPage = () => {
             </span>
             You are logged in as a{' '}
             <span className="font-bold uppercase text-slate-900">{role}</span>.
-            Role promotion, demotion, and officer appointments require Executive Officer authorization. You may inspect the officer directory and activity log below.
+            Account approvals, edits, and officer appointments require Administrator or Executive Officer authorization.
           </div>
+        </div>
+      )}
+
+      {/* Pending Approvals Alert (Admin only) */}
+      {canApproveAccounts && pendingAccountsCount > 0 && (
+        <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-blue-900">
+            <span className="font-bold font-display uppercase tracking-wider block">
+              {pendingAccountsCount} Student Registration{pendingAccountsCount > 1 ? 's' : ''} Awaiting Approval
+            </span>
+            Review new DNSC student registrations before granting portal sign-in access.
+          </div>
+          <button
+            onClick={() => setAccountStatusFilter(accountStatusFilter === 'pending' ? 'all' : 'pending')}
+            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display uppercase tracking-wider cursor-pointer shrink-0"
+          >
+            {accountStatusFilter === 'pending' ? 'Show All Accounts' : 'Filter Pending Approvals'}
+          </button>
         </div>
       )}
 
@@ -119,10 +215,23 @@ const HRManagementPage = () => {
               className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
             >
               <option value="all">All Roles</option>
+              <option value="admin">Administrators</option>
               <option value="executive">Executive Officers</option>
               <option value="game_manager">Game Managers</option>
               <option value="finance_officer">Finance Officers</option>
               <option value="member">General Members</option>
+            </select>
+
+            <select
+              value={accountStatusFilter}
+              onChange={(e) => setAccountStatusFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending Approval</option>
+              <option value="approved">Approved / Active</option>
+              <option value="rejected">Rejected</option>
+              <option value="deactivated">Deactivated</option>
             </select>
           </div>
         </div>
@@ -135,12 +244,15 @@ const HRManagementPage = () => {
                 <th className="py-3 px-4 font-bold">Officer / Student</th>
                 <th className="py-3 px-4 font-bold">Student ID & Program</th>
                 <th className="py-3 px-4 font-bold">Role Clearance</th>
-                <th className="py-3 px-4 font-bold">Official Title</th>
-                <th className="py-3 px-4 font-bold text-right">Action</th>
+                <th className="py-3 px-4 font-bold">Account Status</th>
+                <th className="py-3 px-4 font-bold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.map((u) => {
+                const status = u.accountStatus || 'approved';
+                const isPending = status === 'pending';
+                const isDeactivated = status === 'deactivated';
                 return (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4">
@@ -168,31 +280,91 @@ const HRManagementPage = () => {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <RoleBadge role={u.role} size="xs" />
+                      <div className="space-y-1">
+                        <RoleBadge role={u.role} size="xs" />
+                        <div className="text-[11px] text-slate-500">{u.title || 'General Member'}</div>
+                      </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-slate-700 font-medium">
-                      {u.title || 'General Member'}
+                    <td className="py-3.5 px-4">
+                      <StatusBadge status={status} />
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => handleOpenAssignModal(u)}
-                        disabled={!isExecutive}
-                        title={
-                          !isExecutive
-                            ? 'Only Executive Officers may assign or modify roles'
-                            : 'Modify Role & Permissions'
-                        }
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer ${
-                          isExecutive
-                            ? 'bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-2xs'
-                            : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                        }`}
-                      >
-                        <UserCog className="w-3.5 h-3.5" />
-                        <span>Assign Role</span>
-                      </button>
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {isPending && canApproveAccounts && (
+                          <>
+                            <button
+                              onClick={() => handleApproveAccount(u)}
+                              title="Approve Account"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold font-display uppercase cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              onClick={() => {
+                                setRejectTarget(u);
+                                setRejectReason('');
+                              }}
+                              title="Reject Registration"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold font-display uppercase cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                              <span>Reject</span>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          onClick={() => handleOpenHistoryModal(u)}
+                          title="View Member Activity History"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold font-display uppercase cursor-pointer"
+                        >
+                          <History className="w-3 h-3" />
+                          <span>History</span>
+                        </button>
+
+                        {canEditAccounts && (
+                          <button
+                            onClick={() => handleOpenEditModal(u)}
+                            title="Edit Account Details"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-[11px] font-semibold font-display uppercase cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+
+                        {canAssignOfficerRoles && (u.role !== ROLES.ADMIN || canAssignAnyRole) && (
+                          <button
+                            onClick={() => handleOpenAssignModal(u)}
+                            title="Assign Role & Permissions"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold font-display uppercase cursor-pointer"
+                          >
+                            <UserCog className="w-3 h-3" />
+                            <span>Role</span>
+                          </button>
+                        )}
+
+                        {canDeactivateAccounts &&
+                          status !== 'pending' &&
+                          status !== 'rejected' &&
+                          u.id !== currentUser?.id && (
+                            <button
+                              onClick={() => handleToggleActivation(u)}
+                              title={isDeactivated ? 'Reactivate Account' : 'Deactivate Account'}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold font-display uppercase border cursor-pointer ${
+                                isDeactivated
+                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                  : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                              }`}
+                            >
+                              <Power className="w-3 h-3" />
+                              <span>{isDeactivated ? 'Activate' : 'Deactivate'}</span>
+                            </button>
+                          )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -202,7 +374,7 @@ const HRManagementPage = () => {
         </div>
       </div>
 
-      {/* RBAC Permission Matrix Reference */}
+      {/* RBAC Permission Matrix Reference
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <h3 className="text-sm font-bold text-slate-900 font-display mb-1 flex items-center gap-2">
           <HelpCircle className="w-4 h-4 text-blue-600" />
@@ -293,7 +465,7 @@ const HRManagementPage = () => {
             </ul>
           </div>
         </div>
-      </div>
+      </div> */}
 
       {/* Activity Log Section */}
       <OfficerActivityLog logs={activityLogs} />
@@ -305,6 +477,61 @@ const HRManagementPage = () => {
         targetUser={selectedUser}
         onUpdated={loadData}
       />
+
+      {/* Account Edit Modal */}
+      <AccountEditModal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        targetUser={selectedUser}
+        onUpdated={loadData}
+      />
+
+      {/* Member Activity History Modal */}
+      <MemberHistoryModal
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        targetUser={selectedUser}
+      />
+
+      {/* Reject Registration Modal */}
+      <Modal
+        isOpen={!!rejectTarget}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Student Registration"
+        subtitle={`Provide a reason for rejecting ${rejectTarget?.name || ''}`}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleConfirmReject} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
+              Rejection Reason *
+            </label>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              required
+              rows={3}
+              placeholder="e.g. Student ID could not be verified with DNSC registrar..."
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+            />
+          </div>
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setRejectTarget(null)}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold font-display uppercase tracking-wider text-xs cursor-pointer"
+            >
+              Confirm Rejection
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

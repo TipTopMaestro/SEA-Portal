@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { portalService } from '../../services/portalService';
 import { useNotification } from '../../context/NotificationContext';
@@ -22,44 +22,73 @@ import {
 } from 'lucide-react';
 
 const TryoutsPage = () => {
-  const { user: currentUser, role, ROLES } = useAuth();
+  const { user: currentUser, role, ROLES, PERMISSIONS, can, assignedGames } = useAuth();
   const { showToast } = useNotification();
 
   const [tryouts, setTryouts] = useState([]);
   const [selectedGame, setSelectedGame] = useState('all');
+  const [selectedDivision, setSelectedDivision] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [search, setSearch] = useState('');
+  const [myNotifications, setMyNotifications] = useState([]);
   
   // Modals
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [isEvalModalOpen, setIsEvalModalOpen] = useState(false);
   const [activeTryoutForEval, setActiveTryoutForEval] = useState(null);
 
-  const canManageTryouts = role === ROLES.GAME_MANAGER || role === ROLES.EXECUTIVE;
+  const canViewAllTryouts = can(PERMISSIONS.VIEW_ALL_TRYOUTS);
+  const canViewAssignedTryouts = can(PERMISSIONS.VIEW_ASSIGNED_TRYOUTS);
+  const canManageTryouts = can(PERMISSIONS.MANAGE_TRYOUTS);
+  const canExportTryouts = can(PERMISSIONS.EXPORT_TRYOUTS);
 
-  const loadData = () => {
+  const loadData = useCallback(() => {
     setTryouts(portalService.getTryouts());
-  };
+    setMyNotifications(
+      portalService
+        .getNotificationsForUser(currentUser)
+        .filter((n) => n.type === 'tryouts' && !n.read)
+    );
+  }, [currentUser]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
-  // Stats
-  const totalApplications = tryouts.length;
-  const pendingCount = tryouts.filter((t) => t.status === 'Pending' || t.status === 'Under Review').length;
-  const shortlistedCount = tryouts.filter((t) => t.status === 'Shortlisted' || t.status === 'Scheduled').length;
-  const acceptedCount = tryouts.filter((t) => t.status === 'Accepted').length;
+  // Scope visible tryouts strictly by role, assigned games, or ownership
+  const scopedTryouts = tryouts.filter((t) => {
+    if (canViewAllTryouts) return true;
+    if (canViewAssignedTryouts) {
+      return assignedGames.some((g) => t.game.toLowerCase().includes(g.toLowerCase()));
+    }
+    return (
+      t.studentId === currentUser?.studentId ||
+      t.email?.toLowerCase() === currentUser?.email?.toLowerCase()
+    );
+  });
 
-  const filteredTryouts = tryouts.filter((item) => {
+  const visibleGames = canViewAssignedTryouts && !canViewAllTryouts
+    ? INITIAL_GAMES.filter((g) =>
+        assignedGames.some((ag) => g.name.toLowerCase().includes(ag.toLowerCase()))
+      )
+    : INITIAL_GAMES;
+
+  // Stats derived from scopedTryouts
+  const totalApplications = scopedTryouts.length;
+  const pendingCount = scopedTryouts.filter((t) => t.status === 'Pending' || t.status === 'Under Review').length;
+  const shortlistedCount = scopedTryouts.filter((t) => t.status === 'Shortlisted' || t.status === 'Scheduled').length;
+  const acceptedCount = scopedTryouts.filter((t) => t.status === 'Accepted').length;
+
+  const filteredTryouts = scopedTryouts.filter((item) => {
     const matchesGame = selectedGame === 'all' || item.game.toLowerCase().includes(selectedGame.toLowerCase());
+    const matchesDivision = selectedDivision === 'all' || item.division === selectedDivision;
     const matchesStatus = selectedStatus === 'all' || item.status.toLowerCase() === selectedStatus.toLowerCase();
     const matchesSearch =
       item.applicantName.toLowerCase().includes(search.toLowerCase()) ||
       item.ign.toLowerCase().includes(search.toLowerCase()) ||
       item.rank.toLowerCase().includes(search.toLowerCase()) ||
       item.primaryRole.toLowerCase().includes(search.toLowerCase());
-    return matchesGame && matchesStatus && matchesSearch;
+    return matchesGame && matchesDivision && matchesStatus && matchesSearch;
   });
 
   const handleOpenEvaluation = (t) => {
@@ -92,21 +121,57 @@ const TryoutsPage = () => {
             Tryout Evaluation & Queueing Portal
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-            Candidate recruitment pipeline for Valorant, MLBB, LoL, CODM, and Tekken 8 varsity divisions.
+            {role === ROLES.GAME_MANAGER
+              ? `Assigned Game Scope: ${assignedGames.join(', ') || 'None'}`
+              : role === ROLES.MEMBER
+              ? 'Submit your varsity tryout application and track your personal evaluation status.'
+              : 'Candidate recruitment pipeline across competitive varsity divisions.'}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => setIsApplyModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white text-xs font-semibold uppercase tracking-wider font-display shadow-md shadow-blue-500/20 transition-all cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Sign Up for Tryouts</span>
-          </button>
-          <ExportButton data={tryouts} filename="tryouts_recruitment_queue" label="Export Queue" />
+          {role === ROLES.MEMBER && (
+            <button
+              onClick={() => setIsApplyModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white text-xs font-semibold uppercase tracking-wider font-display shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Sign Up for Tryouts</span>
+            </button>
+          )}
+          {canExportTryouts && (
+            <ExportButton data={scopedTryouts} filename="tryouts_recruitment_queue" label="Export Queue" />
+          )}
         </div>
       </div>
+
+      {/* In-App Notifications Banner for Applicant Status Changes */}
+      {myNotifications.length > 0 && (
+        <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-900 font-display">
+              Tryout Status Updates ({myNotifications.length})
+            </span>
+            <button
+              onClick={() => {
+                myNotifications.forEach((n) => portalService.markNotificationRead(n.id));
+                loadData();
+              }}
+              className="text-[11px] text-blue-700 hover:underline font-semibold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+          {myNotifications.slice(0, 3).map((n) => (
+            <div key={n.id} className="text-xs text-blue-800 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>{n.title}:</strong> {n.message}
+              </span>
+              <span className="text-[10px] font-mono text-blue-600 shrink-0">{n.timestamp}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -150,11 +215,11 @@ const TryoutsPage = () => {
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
           }`}
         >
-          All Titles ({tryouts.length})
+          All Titles ({scopedTryouts.length})
         </button>
 
-        {INITIAL_GAMES.map((game) => {
-          const count = tryouts.filter((t) => t.game.toLowerCase().includes(game.name.toLowerCase())).length;
+        {visibleGames.map((game) => {
+          const count = scopedTryouts.filter((t) => t.game.toLowerCase().includes(game.name.toLowerCase())).length;
           const isSelected = selectedGame === game.name;
           return (
             <button
@@ -189,7 +254,7 @@ const TryoutsPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+            <div className="relative max-w-full">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
@@ -199,6 +264,16 @@ const TryoutsPage = () => {
                 className="pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 w-44 sm:w-56"
               />
             </div>
+
+            <select
+              value={selectedDivision}
+              onChange={(e) => setSelectedDivision(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+            >
+              <option value="all">All Divisions</option>
+              <option value="Division 1 (Varsity)">Division 1 (Varsity)</option>
+              <option value="Division 2 (Academy)">Division 2 (Academy)</option>
+            </select>
 
             <select
               value={selectedStatus}
@@ -227,7 +302,7 @@ const TryoutsPage = () => {
               onAction={() => setIsApplyModalOpen(true)}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredTryouts.map((applicant) => {
                 const hasScore = applicant.scores && applicant.scores.average;
                 return (
@@ -264,24 +339,30 @@ const TryoutsPage = () => {
 
                       {/* Rank & Roles */}
                       <div className="space-y-1 text-xs text-slate-700 mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                        <div className="flex justify-between">
+                        <div className="flex flex-wrap justify-between gap-x-2">
                           <span className="text-slate-500">Peak Rank:</span>
                           <span className="font-semibold text-amber-600 font-display">
                             {applicant.rank}
                           </span>
                         </div>
-                        <div className="flex justify-between">
+                        <div className="flex flex-wrap justify-between gap-x-2">
                           <span className="text-slate-500">Primary:</span>
                           <span className="font-medium text-slate-900 truncate max-w-[140px]">
                             {applicant.primaryRole}
                           </span>
                         </div>
                         {applicant.secondaryRole && (
-                          <div className="flex justify-between">
+                          <div className="flex flex-wrap justify-between gap-x-2">
                             <span className="text-slate-500">Secondary:</span>
                             <span className="font-medium text-slate-600 truncate max-w-[140px]">
                               {applicant.secondaryRole}
                             </span>
+                          </div>
+                        )}
+                        {applicant.type === 'team' && applicant.teamMembers && (
+                          <div className="pt-1 mt-1 border-t border-slate-200 text-[11px] text-slate-600">
+                            <span className="text-slate-500 block">Team Roster:</span>
+                            <span className="font-medium text-slate-800">{applicant.teamMembers}</span>
                           </div>
                         )}
                       </div>
@@ -313,7 +394,7 @@ const TryoutsPage = () => {
                     </div>
 
                     {/* Action Bar */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                       {applicant.trackerUrl ? (
                         <a
                           href={applicant.trackerUrl}

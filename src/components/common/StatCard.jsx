@@ -44,20 +44,20 @@ const StatCard = ({
   return (
     <div
       onClick={onClick}
-      className={`bg-white p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden shadow-xs hover:shadow-md ${
+      className={`bg-white p-3 sm:p-4 xl:p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden shadow-xs hover:shadow-md ${
         onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
       } ${colorStyles.border}`}
     >
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-28">
           <span className="text-xs uppercase font-semibold tracking-wider text-slate-500 font-display">
             {title}
           </span>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1 tracking-tight font-display">
+          <div className="text-xl sm:text-2xl xl:text-3xl font-extrabold text-slate-900 mt-1 tracking-tight font-display">
             {value}
           </div>
           {subtitle && (
-            <p className="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5 font-medium">
+            <p className="text-xs text-slate-500 mt-1.5 flex flex-wrap items-center gap-1.5 font-medium">
               {trend && (
                 <span className={`px-1.5 py-0.2 rounded text-[11px] font-bold border ${colorStyles.badge}`}>
                   {trend}
@@ -68,7 +68,7 @@ const StatCard = ({
           )}
         </div>
         {Icon && (
-          <div className={`p-3 rounded-xl border shadow-xs ${colorStyles.iconBg}`}>
+          <div className={`shrink-0 p-2 xl:p-3 rounded-xl border shadow-xs ${colorStyles.iconBg}`}>
             <Icon className="w-5 h-5" />
           </div>
         )}

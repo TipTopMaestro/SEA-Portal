@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ROUTE_ROLES } from '../config/permissions';
 import RoleBadge from '../components/common/RoleBadge';
 import {
   LayoutDashboard,
@@ -8,7 +9,8 @@ import {
   Users,
   Swords,
   QrCode,
-  DollarSign
+  DollarSign,
+  History
 } from 'lucide-react';
 
 const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
@@ -20,42 +22,49 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
       label: 'Dashboard & Analytics',
       icon: LayoutDashboard,
       badge: 'Overview',
-      roles: [ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.FINANCE_OFFICER, ROLES.MEMBER],
+      roles: ROUTE_ROLES['/dashboard'],
     },
     {
       to: '/hr',
-      label: 'HR & RBAC Management',
+      label: 'Accounts & RBAC',
       icon: ShieldCheck,
       badge: 'Admin',
-      roles: [ROLES.EXECUTIVE],
+      roles: ROUTE_ROLES['/hr'],
     },
     {
       to: '/membership',
-      label: 'Registration & Dues',
+      label: 'Membership & Dues',
       icon: Users,
       badge: role === ROLES.MEMBER ? 'My Card' : 'Roster',
-      roles: [ROLES.EXECUTIVE, ROLES.FINANCE_OFFICER, ROLES.MEMBER],
+      roles: ROUTE_ROLES['/membership'],
     },
     {
       to: '/tryouts',
       label: 'Tryouts & Evaluation',
       icon: Swords,
       badge: role === ROLES.MEMBER ? 'Apply' : 'Queue',
-      roles: [ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.MEMBER],
+      roles: ROUTE_ROLES['/tryouts'],
     },
     {
       to: '/attendance',
       label: 'QR Attendance',
       icon: QrCode,
-      badge: role === ROLES.MEMBER ? 'Scan' : 'Host',
-      roles: [ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.MEMBER],
+      badge: role === ROLES.MEMBER ? 'My QR' : 'Scanner',
+      roles: ROUTE_ROLES['/attendance'],
     },
     {
       to: '/finance',
-      label: 'Finance & Approvals',
+      label: 'Finance & Ledger',
       icon: DollarSign,
       badge: role === ROLES.FINANCE_OFFICER ? 'Disburse' : 'Sign-Off',
-      roles: [ROLES.EXECUTIVE, ROLES.FINANCE_OFFICER],
+      roles: ROUTE_ROLES['/finance'],
+    },
+    {
+      to: '/audit',
+      label: 'Audit Logs',
+      icon: History,
+      badge: 'Trail',
+      roles: ROUTE_ROLES['/audit'],
     },
   ];
 
@@ -67,7 +76,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 lg:hidden"
+          className="fixed inset-x-0 top-16 bottom-0 bg-slate-900/40 backdrop-blur-xs z-30 lg:hidden"
           onClick={closeMobileSidebar}
         />
       )}

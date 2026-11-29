@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, ROLES } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
+import { ROUTE_ROLES } from './config/permissions';
 import { NotificationProvider } from './context/NotificationContext';
 import ProtectedRoute from './layouts/ProtectedRoute';
 import AppLayout from './layouts/AppLayout';
@@ -14,6 +15,7 @@ import MembershipPage from './pages/membership/MembershipPage';
 import TryoutsPage from './pages/tryouts/TryoutsPage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import FinancePage from './pages/finance/FinancePage';
+import AuditLogsPage from './pages/audit/AuditLogsPage';
 import UnauthorizedPage from './pages/UnauthorizedPage';
 import NotFoundPage from './pages/NotFoundPage';
 
@@ -43,52 +45,62 @@ function App() {
               {/* Module 6: Dashboards & Role Analytics - Accessible to all authenticated users */}
               <Route path="dashboard" element={<DashboardPage />} />
 
-              {/* Module 1: HR Management & RBAC - Executive Officers Only */}
+              {/* Module 1: Account & RBAC Management */}
               <Route
                 path="hr"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.EXECUTIVE]}>
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/hr']}>
                     <HRManagementPage />
                   </ProtectedRoute>
                 }
               />
 
-              {/* Module 2: Registration & Membership - Executive, Finance Officer, Member */}
+              {/* Module 2: Registration & Membership */}
               <Route
                 path="membership"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.EXECUTIVE, ROLES.FINANCE_OFFICER, ROLES.MEMBER]}>
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/membership']}>
                     <MembershipPage />
                   </ProtectedRoute>
                 }
               />
 
-              {/* Module 3: Tryout Evaluation & Queueing - Executive, Game Manager, Member */}
+              {/* Module 3: Tryout Evaluation & Queueing */}
               <Route
                 path="tryouts"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.MEMBER]}>
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/tryouts']}>
                     <TryoutsPage />
                   </ProtectedRoute>
                 }
               />
 
-              {/* Module 4: QR-Code Attendance (Mobile-First) - Executive, Game Manager, Member */}
+              {/* Module 4: QR-Code Attendance */}
               <Route
                 path="attendance"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.MEMBER]}>
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/attendance']}>
                     <AttendancePage />
                   </ProtectedRoute>
                 }
               />
 
-              {/* Module 5: Finance Tracking & Approvals - Executive, Finance Officer */}
+              {/* Module 5: Finance Tracking & Approvals */}
               <Route
                 path="finance"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.EXECUTIVE, ROLES.FINANCE_OFFICER]}>
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/finance']}>
                     <FinancePage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Audit Logs */}
+              <Route
+                path="audit"
+                element={
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/audit']}>
+                    <AuditLogsPage />
                   </ProtectedRoute>
                 }
               />

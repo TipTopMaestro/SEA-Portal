@@ -186,7 +186,7 @@ const EvaluationModal = ({ isOpen, onClose, tryout, onEvaluated }) => {
           </select>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

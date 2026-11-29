@@ -17,6 +17,7 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
     studentId: user?.studentId || '',
     email: user?.email || '',
     discord: user?.discord || '',
+    teamMembers: '',
     game: 'Valorant',
     division: 'Division 1 (Varsity)',
     rank: '',
@@ -48,6 +49,9 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
     if (!formData.ign.trim()) errs.ign = 'IGN or Team Name is required';
     if (!formData.rank.trim()) errs.rank = 'Current in-game rank is required';
     if (!formData.primaryRole.trim()) errs.primaryRole = 'Primary role/specialization is required';
+    if (formData.type === 'team' && !formData.teamMembers.trim()) {
+      errs.teamMembers = 'Please list your team roster members (IGNs or Student IDs)';
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -89,7 +93,7 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1.5">
             Application Mode *
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setFormData((p) => ({ ...p, type: 'individual' }))}
@@ -263,6 +267,25 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
           </div>
         </div>
 
+        {formData.type === 'team' && (
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
+              Team Roster Members (IGNs / Student IDs) *
+            </label>
+            <input
+              type="text"
+              name="teamMembers"
+              value={formData.teamMembers}
+              onChange={handleChange}
+              placeholder="e.g. Phoenix (2024-02341), Luminary (2024-01992), Riptide, Kestrel, Viper"
+              className={`w-full px-3 py-2 rounded-xl bg-slate-50 border text-slate-900 text-xs focus:outline-none focus:ring-2 ${
+                errors.teamMembers ? 'border-rose-500 focus:ring-rose-500/20' : 'border-slate-300 focus:ring-blue-500/20 focus:border-blue-600'
+              }`}
+            />
+            {errors.teamMembers && <p className="text-[11px] text-rose-600 mt-1">{errors.teamMembers}</p>}
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
             Tournament Experience & Candidate Notes
@@ -277,7 +300,7 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
           />
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

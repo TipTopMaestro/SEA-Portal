@@ -6,6 +6,7 @@ import RoleBadge from '../../components/common/RoleBadge';
 import StatusBadge from '../../components/common/StatusBadge';
 import StatCard from '../../components/common/StatCard';
 import ExportButton from '../../components/common/ExportButton';
+import ReportsExportModal from '../../components/common/ReportsExportModal';
 import DigitalMemberCard from '../../components/membership/DigitalMemberCard';
 import { INITIAL_GAMES } from '../../services/mockData';
 import {
@@ -19,18 +20,25 @@ import {
   Clock,
   ArrowRight,
   ShieldCheck,
-  Receipt
+  Receipt,
+  FileSpreadsheet,
+  UserCheck
 } from 'lucide-react';
 
 const DashboardPage = () => {
-  const { user, role, ROLES } = useAuth();
+  const { user, role, ROLES, PERMISSIONS, can, assignedGames } = useAuth();
   const [users, setUsers] = useState([]);
   const [tryouts, setTryouts] = useState([]);
   const [events, setEvents] = useState([]);
   const [records, setRecords] = useState([]);
   const [inflows, setInflows] = useState([]);
   const [disbursements, setDisbursements] = useState([]);
+  const [ledger, setLedger] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
+  const [isReportsOpen, setIsReportsOpen] = useState(false);
+
+  const canExportOrgReports = can(PERMISSIONS.EXPORT_ORG_REPORTS);
 
   useEffect(() => {
     setUsers(portalService.getUsers());
@@ -39,29 +47,65 @@ const DashboardPage = () => {
     setRecords(portalService.getAttendanceRecords());
     setInflows(portalService.getFinanceInflows());
     setDisbursements(portalService.getDisbursements());
+    setLedger(portalService.getFinancialLedger());
+    setPayments(portalService.getMembershipPayments());
     setActivityLogs(portalService.getActivityLogs());
   }, [role]);
 
-  // Calculations
+  // Derived Calculations from shared portalService data
   const totalMembers = users.length;
+  const approvedMembers = users.filter((u) => (u.accountStatus || 'approved') === 'approved');
+  const pendingApprovalUsers = users.filter((u) => (u.accountStatus || 'approved') === 'pending');
   const paidDuesCount = users.filter((u) => u.duesStatus === 'paid').length;
   const unpaidDuesCount = users.filter((u) => u.duesStatus === 'unpaid').length;
-  
-  const totalInflows = inflows.reduce((sum, item) => sum + Number(item.amount), 0);
-  const totalDisbursed = disbursements
-    .filter((d) => d.status === 'disbursed')
+  const pendingDuesCount = users.filter((u) => u.duesStatus === 'pending').length;
+
+  const totalInflows = ledger
+    .filter((e) => e.type === 'credit')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const totalDisbursed = ledger
+    .filter((e) => e.type === 'debit')
     .reduce((sum, item) => sum + Number(item.amount), 0);
   const netTreasury = totalInflows - totalDisbursed;
 
+  const duesCollectedAmount = inflows
+    .filter((i) => i.category === 'Membership Dues')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const expectedDuesTotal = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0) || totalMembers * 200;
+
   const pendingDisbursements = disbursements.filter(
     (d) => d.status === 'submitted' || d.status === 'finance_approved'
+  );
+
+  // Scope tryouts for Game Manager strictly to assignedGames
+  const gmTryouts = tryouts.filter((t) =>
+    assignedGames.some((g) => t.game.toLowerCase().includes(g.toLowerCase()))
+  );
+  const gmGames = INITIAL_GAMES.filter((g) =>
+    assignedGames.some((ag) => g.name.toLowerCase().includes(ag.toLowerCase()))
+  );
+  const gmPendingTryouts = gmTryouts.filter(
+    (t) => t.status === 'Pending' || t.status === 'Under Review'
   );
 
   const pendingTryouts = tryouts.filter(
     (t) => t.status === 'Pending' || t.status === 'Under Review'
   );
 
-  const activeEvents = events.filter((e) => e.active);
+  const activeEvents = events.filter((e) => !portalService.isEventExpired(e));
+  const myAttendance = records.filter((r) => r.studentId === user?.studentId);
+  const myTryouts = tryouts.filter(
+    (t) => t.studentId === user?.studentId || t.email === user?.email
+  );
+
+  const allowedReportScopes =
+    role === ROLES.ADMIN || role === ROLES.EXECUTIVE
+      ? ['finance', 'attendance', 'membership', 'tryouts']
+      : role === ROLES.FINANCE_OFFICER
+      ? ['finance', 'membership']
+      : role === ROLES.GAME_MANAGER
+      ? ['attendance', 'tryouts']
+      : [];
 
   // Consolidated org report for CSV export
   const consolidatedReport = [
@@ -94,6 +138,7 @@ const DashboardPage = () => {
             <span className="text-blue-600 text-lg font-mono">⚡</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            {role === ROLES.ADMIN && 'System Administration View • Account Approvals, RBAC & Portal Governance'}
             {role === ROLES.EXECUTIVE && 'Executive Command View • Overall Academy Growth & Fiscal Governance'}
             {role === ROLES.GAME_MANAGER && 'Game Operations View • Scrimmage Coordination, Roster Scouting & Tryouts'}
             {role === ROLES.FINANCE_OFFICER && 'Treasury & Audit View • Inflow Audits, Dues Verification & Disbursements'}
@@ -101,14 +146,131 @@ const DashboardPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <ExportButton
-            data={consolidatedReport}
-            filename="nexus_sea_analytics_kpi"
-            label="Export KPI Summary"
-          />
-        </div>
+        {canExportOrgReports && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => setIsReportsOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider font-display bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-all cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
+              <span>PDF / Excel Reports</span>
+            </button>
+            <ExportButton
+              data={consolidatedReport}
+              filename="nexus_sea_analytics_kpi"
+              label="Export KPI Summary"
+            />
+          </div>
+        )}
       </div>
+
+      {/* =========================================================================
+          VIEW 0: ADMINISTRATOR DASHBOARD
+          ========================================================================= */}
+      {role === ROLES.ADMIN && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard
+              title="Registered Accounts"
+              value={totalMembers}
+              subtitle={`${approvedMembers.length} active • ${pendingApprovalUsers.length} pending`}
+              icon={Users}
+              color="blue"
+            />
+            <StatCard
+              title="Pending Approvals"
+              value={pendingApprovalUsers.length}
+              subtitle="Awaiting admin review"
+              icon={UserCheck}
+              color="amber"
+            />
+            <StatCard
+              title="Attendance Check-Ins"
+              value={records.length}
+              subtitle={`${activeEvents.length} active events`}
+              icon={QrCode}
+              color="purple"
+            />
+            <StatCard
+              title="Net Treasury Balance"
+              value={`₱${netTreasury.toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
+              subtitle={`${tryouts.length} tryout applicants`}
+              icon={Coins}
+              color="emerald"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Pending Account Approvals Queue */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-rose-600" />
+                  <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
+                    Pending Account Approvals
+                  </h3>
+                </div>
+                <Link to="/hr" className="text-xs text-blue-600 hover:text-blue-700 font-mono font-medium">
+                  Manage Accounts →
+                </Link>
+              </div>
+              {pendingApprovalUsers.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-400">
+                  All student registrations have been processed.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {pendingApprovalUsers.map((u) => (
+                    <div key={u.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-slate-900 font-display">
+                          {u.name} <span className="text-blue-600">[{u.ign}]</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          {u.studentId} • {u.program}
+                        </div>
+                      </div>
+                      <Link
+                        to="/hr"
+                        className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display"
+                      >
+                        Review
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Recent System Audit Logs */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-blue-600" />
+                  <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
+                    Recent Audit Trail
+                  </h3>
+                </div>
+                <Link to="/audit" className="text-xs text-blue-600 hover:text-blue-700 font-mono font-medium">
+                  Full Audit Log →
+                </Link>
+              </div>
+              <div className="space-y-3">
+                {activityLogs.slice(0, 4).map((log) => (
+                  <div key={log.id} className="text-xs border-l-2 border-blue-600 pl-3 py-0.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="font-bold text-slate-900">{log.officerName}</span>
+                      <span className="font-mono text-slate-400">{log.timestamp}</span>
+                    </div>
+                    <div className="text-blue-700 font-semibold">{log.action}</div>
+                    <p className="text-[11px] text-slate-500 truncate">{log.details}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           VIEW 1: EXECUTIVE OFFICER DASHBOARD
@@ -287,23 +449,23 @@ const DashboardPage = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              title="Applicants in Scouting"
-              value={tryouts.length}
-              subtitle="All registered titles"
+              title="Assigned Applicants"
+              value={gmTryouts.length}
+              subtitle={assignedGames.join(', ') || 'No games assigned'}
               icon={Swords}
               color="blue"
             />
             <StatCard
               title="Awaiting Evaluation"
-              value={pendingTryouts.length}
+              value={gmPendingTryouts.length}
               subtitle="Requires rating"
               icon={AlertCircle}
               color="amber"
             />
             <StatCard
               title="Signed to Rosters"
-              value={tryouts.filter(t => t.status === 'Accepted').length}
-              subtitle="Official Varsity"
+              value={gmTryouts.filter(t => t.status === 'Accepted').length}
+              subtitle="Assigned divisions"
               icon={Trophy}
               color="emerald"
             />
@@ -319,12 +481,12 @@ const DashboardPage = () => {
           {/* Game Titles Breakdown Cards */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider mb-3">
-              Competitive Scouting Pipeline by Title
+              Assigned Games Scouting Pipeline ({assignedGames.join(', ')})
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {INITIAL_GAMES.map((game) => {
-                const gameApplicants = tryouts.filter((t) =>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {gmGames.map((game) => {
+                const gameApplicants = gmTryouts.filter((t) =>
                   t.game.toLowerCase().includes(game.name.toLowerCase())
                 );
                 const signedCount = gameApplicants.filter((t) => t.status === 'Accepted').length;
@@ -361,7 +523,7 @@ const DashboardPage = () => {
                   Pending Tryout Review Queue
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Candidates waiting for Game Manager mechanical and communication scoring.
+                  Candidates in your assigned games waiting for evaluation.
                 </p>
               </div>
               <Link to="/tryouts" className="text-xs text-blue-600 hover:text-blue-700 font-mono font-medium">
@@ -370,28 +532,34 @@ const DashboardPage = () => {
             </div>
 
             <div className="space-y-2.5">
-              {pendingTryouts.slice(0, 4).map((t) => (
-                <div
-                  key={t.id}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-slate-900 font-display">
-                      {t.applicantName} <span className="text-blue-600">[{t.ign}]</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {t.game} • {t.rank} • Role: {t.primaryRole}
-                    </div>
-                  </div>
-
-                  <Link
-                    to="/tryouts"
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display uppercase tracking-wider transition-all shadow-2xs"
-                  >
-                    Evaluate
-                  </Link>
+              {gmPendingTryouts.length === 0 ? (
+                <div className="p-4 text-center text-xs text-slate-400">
+                  No pending tryouts in your assigned games.
                 </div>
-              ))}
+              ) : (
+                gmPendingTryouts.slice(0, 4).map((t) => (
+                  <div
+                    key={t.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 font-display">
+                        {t.applicantName} <span className="text-blue-600">[{t.ign}]</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {t.game} • {t.rank} • Role: {t.primaryRole}
+                      </div>
+                    </div>
+
+                    <Link
+                      to="/tryouts"
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display uppercase tracking-wider transition-all shadow-2xs"
+                    >
+                      Evaluate
+                    </Link>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -412,8 +580,8 @@ const DashboardPage = () => {
             />
             <StatCard
               title="Dues Collected"
-              value={`₱${(paidDuesCount * 200).toLocaleString()}`}
-              subtitle={`${paidDuesCount} paid • ${unpaidDuesCount} unpaid`}
+              value={`₱${duesCollectedAmount.toLocaleString()}`}
+              subtitle={`${paidDuesCount} paid • ${pendingDuesCount} pending • ${unpaidDuesCount} unpaid`}
               icon={TrendingUp}
               trend={`${Math.round((paidDuesCount / (totalMembers || 1)) * 100)}%`}
               color="emerald"
@@ -441,7 +609,7 @@ const DashboardPage = () => {
                 Semester Membership Dues Collection Target
               </span>
               <span className="text-xs font-mono text-blue-600 font-bold">
-                ₱{(paidDuesCount * 200).toLocaleString()} / ₱{(totalMembers * 200).toLocaleString()}
+                ₱{duesCollectedAmount.toLocaleString()} / ₱{expectedDuesTotal.toLocaleString()}
               </span>
             </div>
 
@@ -552,6 +720,31 @@ const DashboardPage = () => {
                 )}
               </div>
 
+              {/* Member Personal Stats */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <StatCard
+                  title="Events Attended"
+                  value={myAttendance.length}
+                  subtitle={`${activeEvents.length} active sessions`}
+                  icon={QrCode}
+                  color="blue"
+                />
+                <StatCard
+                  title="My Tryouts"
+                  value={myTryouts.length}
+                  subtitle={myTryouts[0]?.status || 'No applications'}
+                  icon={Swords}
+                  color="purple"
+                />
+                <StatCard
+                  title="Dues Status"
+                  value={(user?.duesStatus || 'unpaid').toUpperCase()}
+                  subtitle="Semester 1"
+                  icon={Coins}
+                  color={user?.duesStatus === 'paid' ? 'emerald' : 'amber'}
+                />
+              </div>
+
               {/* Tryout Status & Attendance Shortcuts */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
@@ -590,13 +783,26 @@ const DashboardPage = () => {
                     to="/attendance"
                     className="w-full py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold uppercase tracking-wider font-display text-center transition-all border border-slate-200 shadow-2xs"
                   >
-                    Open Camera Scanner
+                    Open My Attendance QR
                   </Link>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {canExportOrgReports && (
+        <ReportsExportModal
+          isOpen={isReportsOpen}
+          onClose={() => setIsReportsOpen(false)}
+          users={can(PERMISSIONS.VIEW_MEMBER_ROSTER) ? users : []}
+          events={events}
+          attendanceRecords={records}
+          ledger={ledger}
+          tryouts={role === ROLES.GAME_MANAGER ? gmTryouts : tryouts}
+          allowedScopes={allowedReportScopes}
+        />
       )}
     </div>
   );

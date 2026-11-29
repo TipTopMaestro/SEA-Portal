@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import seaLogo from '../../assets/SEALOGO.jpg';
-import { Shield, Gamepad2, Coins, User, ArrowRight, Lock, Mail, AlertCircle } from 'lucide-react';
+import { Shield, ShieldCheck, Gamepad2, Coins, User, ArrowRight, Lock, Mail, AlertCircle } from 'lucide-react';
 
 const LoginPage = () => {
   const [identifier, setIdentifier] = useState('');
@@ -165,6 +165,15 @@ const LoginPage = () => {
               Quick Demo Access by Role
             </p>
             <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleQuickLogin('admin')}
+                className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs transition-colors cursor-pointer text-left"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <span className="truncate font-semibold font-display">Administrator</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleQuickLogin('executive')}

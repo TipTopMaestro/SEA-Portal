@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
 import QRGeneratorModal from '../../components/attendance/QRGeneratorModal';
 import QRScannerView from '../../components/attendance/QRScannerView';
+import StudentQRPass from '../../components/attendance/StudentQRPass';
 import ExportButton from '../../components/common/ExportButton';
 import HeroBanner from '../../components/common/HeroBanner';
 import StatStrip from '../../components/common/StatStrip';
@@ -16,27 +18,51 @@ import {
   Clock,
   MapPin,
   CheckCircle2,
-  Smartphone
+  Smartphone,
+  BarChart3,
+  Power
 } from 'lucide-react';
 
 const AttendancePage = () => {
-  const { role, ROLES } = useAuth();
+  const { user: currentUser, role, PERMISSIONS, can } = useAuth();
+  const { showToast } = useNotification();
   const [events, setEvents] = useState([]);
   const [records, setRecords] = useState([]);
-  const [activeTab, setActiveTab] = useState('events');
+  const [users, setUsers] = useState([]);
+
+  const canViewAllAttendance = can(PERMISSIONS.VIEW_ALL_ATTENDANCE);
+  const canHostEvents = can(PERMISSIONS.HOST_ATTENDANCE);
+  const canScanAttendance = can(PERMISSIONS.SCAN_ATTENDANCE);
+  const canExportAttendance = can(PERMISSIONS.EXPORT_ATTENDANCE);
+
+  const [activeTab, setActiveTab] = useState(() =>
+    canScanAttendance ? 'scanner' : canViewAllAttendance ? 'events' : 'my-qr'
+  );
+  const [selectedScanEventId, setSelectedScanEventId] = useState('');
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState('all');
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
 
-  // Only Game Managers and Executives handle attendance
-  const canHostEvents = role === ROLES.GAME_MANAGER || role === ROLES.EXECUTIVE;
+  const allowedTabs = canViewAllAttendance
+    ? [
+        ...(canScanAttendance ? ['scanner'] : []),
+        'events',
+        'analytics',
+        'logs',
+        'my-qr',
+      ]
+    : ['my-qr', 'events', 'logs'];
 
-  // Members (and other non-officers) only ever see the attendance log
-  const currentTab = canHostEvents ? activeTab : 'logs';
+  const currentTab = allowedTabs.includes(activeTab) ? activeTab : allowedTabs[0];
+
+  useEffect(() => {
+    setActiveTab(canScanAttendance ? 'scanner' : canViewAllAttendance ? 'events' : 'my-qr');
+  }, [role, canScanAttendance, canViewAllAttendance]);
 
   const loadData = () => {
     setEvents(portalService.getAttendanceEvents());
     setRecords(portalService.getAttendanceRecords());
+    setUsers(portalService.getUsers());
   };
 
   useEffect(() => {
@@ -44,13 +70,58 @@ const AttendancePage = () => {
   }, []);
 
   // Stats
-  const totalScans = records.length;
-  const activeEventsCount = events.filter((e) => e.active).length;
-  const scrimmageScans = records.filter((r) =>
+  const myRecords = records.filter((r) => r.studentId === currentUser?.studentId);
+  const scopedRecords = canViewAllAttendance ? records : myRecords;
+  const totalScans = scopedRecords.length;
+  const activeEventsCount = events.filter((e) => !portalService.isEventExpired(e)).length;
+  const scrimmageScans = scopedRecords.filter((r) =>
     r.eventTitle.toLowerCase().includes('scrimmage')
   ).length;
 
-  const filteredRecords = records.filter((r) => {
+  // Participation analytics
+  const eventSummaries = events.map((evt) => {
+    const count = records.filter((r) => r.eventId === evt.id).length;
+    const expected = Number(evt.expectedAttendees) || 1;
+    const rate = Math.min(100, Math.round((count / expected) * 100));
+    return {
+      ...evt,
+      presentCount: count,
+      rate,
+      expired: portalService.isEventExpired(evt),
+    };
+  });
+
+  const memberParticipation = users
+    .filter((u) => (u.accountStatus || 'approved') === 'approved')
+    .map((u) => {
+      const attended = records.filter((r) => r.studentId === u.studentId).length;
+      const rate = events.length ? Math.min(100, Math.round((attended / events.length) * 100)) : 0;
+      return {
+        id: u.id,
+        name: u.name,
+        ign: u.ign,
+        studentId: u.studentId,
+        attended,
+        rate,
+      };
+    })
+    .sort((a, b) => b.attended - a.attended);
+
+  const handleToggleEvent = (evt) => {
+    const expired = portalService.isEventExpired(evt);
+    try {
+      portalService.toggleAttendanceEventStatus(evt.id, expired, currentUser);
+      showToast(
+        `${expired ? 'Reopened' : 'Closed'} attendance session for "${evt.title}".`,
+        'info'
+      );
+      loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const filteredRecords = scopedRecords.filter((r) => {
     const matchesEvent = eventFilter === 'all' || r.eventId === eventFilter;
     const matchesSearch =
       r.studentName.toLowerCase().includes(search.toLowerCase()) ||
@@ -62,12 +133,16 @@ const AttendancePage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Hero banner (replaces the old header) */}
+      {/* Hero banner */}
       <HeroBanner
         eyebrow="Module 4 • Live Attendance"
         title="Check in."
         highlight="Level up."
-        subtitle="Real-time attendance for scrimmages, campus booths, and assemblies."
+        subtitle={
+          canViewAllAttendance
+            ? 'Real-time attendance for scrimmages, campus booths, and assemblies.'
+            : 'Display your unique attendance QR pass and view your personal check-in history.'
+        }
         chips={['Scrimmage', 'Booth', 'Assembly']}
       >
         {canHostEvents && (
@@ -79,93 +154,206 @@ const AttendancePage = () => {
             <span>Host QR Session</span>
           </button>
         )}
-        <ExportButton data={records} filename="attendance_records_log" label="Export Logs" />
+        {canExportAttendance && (
+          <ExportButton data={scopedRecords} filename="attendance_records_log" label="Export Logs" />
+        )}
       </HeroBanner>
 
-      {/* Stat strip + ring (replaces the old KPI cards) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-4">
+      {/* Stat strip + ring */}
+      {canViewAllAttendance ? (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-4">
+          <StatStrip
+            stats={[
+              { label: 'Check-Ins', value: totalScans, unit: 'verified', icon: Users },
+              { label: 'Live Sessions', value: activeEventsCount, unit: 'open', icon: Clock },
+              { label: 'Scrimmage', value: scrimmageScans, unit: 'check-ins', icon: CheckCircle2 },
+              { label: 'Events', value: events.length, unit: 'hosted', icon: Calendar },
+            ]}
+          />
+          <RingProgress
+            percent={events.length ? Math.round((activeEventsCount / events.length) * 100) : 0}
+            label="Active"
+            caption={`${activeEventsCount} / ${events.length} sessions`}
+          />
+        </div>
+      ) : (
         <StatStrip
           stats={[
-            { label: 'Check-Ins', value: totalScans, unit: 'verified', icon: Users },
-            { label: 'Live Sessions', value: activeEventsCount, unit: 'open', icon: Clock },
-            { label: 'Scrimmage', value: scrimmageScans, unit: 'check-ins', icon: CheckCircle2 },
-            { label: 'Events', value: events.length, unit: 'hosted', icon: Calendar },
+            { label: 'My Check-Ins', value: totalScans, unit: 'verified', icon: CheckCircle2 },
+            { label: 'Available Activities', value: activeEventsCount, unit: 'active', icon: Clock },
+            { label: 'Total Activities', value: events.length, unit: 'listed', icon: Calendar },
           ]}
         />
-        <RingProgress
-          percent={events.length ? Math.round((activeEventsCount / events.length) * 100) : 0}
-          label="Active"
-          caption={`${activeEventsCount} / ${events.length} sessions`}
-        />
+      )}
+
+      {/* Tab navigation */}
+      <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-3 gap-2">
+        <div className="flex flex-wrap gap-2">
+          {canViewAllAttendance ? (
+            <>
+              {canScanAttendance && (
+                <button
+                  onClick={() => setActiveTab('scanner')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                    currentTab === 'scanner'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                  }`}
+                >
+                  <Smartphone className="w-4 h-4" />
+                  <span>Scan Student QR</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => setActiveTab('events')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'events'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <QrCode className="w-4 h-4" />
+                <span>Events ({events.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('analytics')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'analytics'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                  }`}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>Analytics</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('logs')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'logs'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>Attendance Log ({records.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('my-qr')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'my-qr'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <QrCode className="w-4 h-4" />
+                <span>My QR Pass</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setActiveTab('my-qr')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'my-qr'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <QrCode className="w-4 h-4" />
+                <span>My Attendance QR</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('events')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'events'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Available Activities ({activeEventsCount})</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('logs')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                  currentTab === 'logs'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>My Attendance History ({myRecords.length})</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Tab navigation: officers only (members go straight to the log) */}
-      {canHostEvents && (
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex gap-2">
-            <button
-              onClick={() => setActiveTab('scanner')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
-                currentTab === 'scanner'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <Smartphone className="w-4 h-4" />
-              <span>Mobile Scanner (Officer)</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('events')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
-                currentTab === 'events'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <QrCode className="w-4 h-4" />
-              <span>Active QR Sessions ({events.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('logs')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
-                currentTab === 'logs'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Attendance Log ({records.length})</span>
-            </button>
+      {/* Student Unique QR Pass tab */}
+      {currentTab === 'my-qr' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <StudentQRPass user={currentUser} />
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
+              My Attendance History ({myRecords.length} Check-Ins)
+            </h3>
+            {myRecords.length === 0 ? (
+              <p className="text-xs text-slate-400">You have not checked in to any events yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-80 overflow-y-auto">
+                {myRecords.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">{rec.eventTitle}</div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {rec.scanTimestamp} • {rec.scanMethod}
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                      Present
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Scanner tab (officers only) */}
-      {canHostEvents && currentTab === 'scanner' && (
+      {/* Scanner tab (authorized officers only) */}
+      {canScanAttendance && currentTab === 'scanner' && (
         <div className="py-2">
           <div className="text-center mb-6">
             <h3 className="text-lg font-bold text-slate-900 font-display">
-              Mobile-First Attendance Scanner
+              Officer Student QR Attendance Check-In
             </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-              Optimized for mobile viewports. Scan the dynamic time-bound QR code presented by officers.
+            <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
+              Select an active event and scan a student&apos;s personal QR pass via camera or manual fallback.
             </p>
           </div>
 
           <QRScannerView
             activeEvents={events}
+            selectedEventId={selectedScanEventId}
             onScanSuccess={loadData}
           />
         </div>
       )}
 
-      {/* Active sessions tab (officers only) */}
-      {canHostEvents && currentTab === 'events' && (
+      {/* Events / Available Activities tab */}
+      {currentTab === 'events' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {events.map((evt) => {
             const count = records.filter((r) => r.eventId === evt.id).length;
+            const expired = portalService.isEventExpired(evt);
+            const iCheckedIn = myRecords.some((r) => r.eventId === evt.id);
             return (
               <div
                 key={evt.id}
@@ -178,12 +366,12 @@ const AttendancePage = () => {
                     </span>
                     <span
                       className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase font-mono ${
-                        evt.active
+                        !expired
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      {evt.active ? 'Active • Scanning' : 'Session Closed'}
+                      {!expired ? 'Active • Open' : 'Expired / Closed'}
                     </span>
                   </div>
 
@@ -200,33 +388,114 @@ const AttendancePage = () => {
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       <span>{evt.date} • {evt.time}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px]">
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Host: <strong className="text-slate-800">{evt.createdBy}</strong></span>
+                  </div>
+                </div>
+
+                {canViewAllAttendance ? (
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="text-slate-400 block text-[10px] uppercase font-mono">
+                        Check-Ins
+                      </span>
+                      <span className="text-base font-bold text-blue-600 font-display">
+                        {count} / {evt.expectedAttendees}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {canHostEvents && (
+                        <button
+                          onClick={() => handleToggleEvent(evt)}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold font-display uppercase inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Power className="w-3 h-3" />
+                          <span>{expired ? 'Reopen' : 'Close'}</span>
+                        </button>
+                      )}
+                      {canScanAttendance && (
+                        <button
+                          onClick={() => {
+                            setSelectedScanEventId(evt.id);
+                            setActiveTab('scanner');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                          Scan
+                        </button>
+                      )}
                     </div>
                   </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <div className="text-xs">
-                    <span className="text-slate-400 block text-[10px] uppercase font-mono">
-                      Check-Ins
-                    </span>
-                    <span className="text-base font-bold text-blue-600 font-display">
-                      {count} / {evt.expectedAttendees}
+                ) : (
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-mono text-[11px]">My Status:</span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-semibold text-[11px] ${
+                        iCheckedIn
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : !expired
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {iCheckedIn ? 'Checked In' : !expired ? 'Show QR at Venue' : 'Closed'}
                     </span>
                   </div>
-
-                  <button
-                    onClick={() => setActiveTab('scanner')}
-                    className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold font-display uppercase tracking-wider transition-all cursor-pointer"
-                  >
-                    Scan Code
-                  </button>
-                </div>
+                )}
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Participation Analytics tab (officers only) */}
+      {canViewAllAttendance && currentTab === 'analytics' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
+              Event Attendance Summaries
+            </h3>
+            <div className="space-y-3">
+              {eventSummaries.map((evt) => (
+                <div key={evt.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-900">{evt.title}</span>
+                    <span className="font-mono text-blue-700 font-bold">
+                      {evt.presentCount}/{evt.expectedAttendees} ({evt.rate}%)
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                    <div className="bg-blue-600 h-full rounded-full" style={{ width: `${evt.rate}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                    <span>{evt.date} • {evt.type}</span>
+                    <span>{evt.expired ? 'Closed' : 'Active'}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
+              Member Participation Analytics
+            </h3>
+            <div className="divide-y divide-slate-100">
+              {memberParticipation.map((m) => (
+                <div key={m.id} className="py-2.5 flex items-center justify-between text-xs">
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      {m.name} <span className="text-blue-600 font-normal">[{m.ign}]</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-mono">{m.studentId}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-slate-900 font-display">{m.attended} events</div>
+                    <div className="text-[11px] text-emerald-700 font-mono">{m.rate}% rate</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

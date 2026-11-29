@@ -2,6 +2,23 @@
 import seaLogo from '../assets/SEALOGO.jpg';
 export const INITIAL_USERS = [
   {
+    id: 'usr_admin_01',
+    studentId: '2022-00001',
+    name: 'Elena Santos',
+    ign: 'Overwatch',
+    email: 'admin.sea@dnsc.edu.ph',
+    role: 'admin',
+    title: 'Portal System Administrator',
+    program: 'BS Information Technology',
+    yearLevel: '4th Year',
+    duesStatus: 'paid',
+    accountStatus: 'approved',
+    joinedDate: '2023-08-01',
+    avatar: seaLogo,
+    discord: 'Overwatch#0001',
+    primaryGame: 'Valorant',
+  },
+  {
     id: 'usr_exec_01',
     studentId: '2022-00412',
     name: 'Monch Walter P Quines',
@@ -12,6 +29,7 @@ export const INITIAL_USERS = [
     program: 'BS Information Technology',
     yearLevel: '4th Year',
     duesStatus: 'paid',
+    accountStatus: 'approved',
     joinedDate: '2023-08-15',
     avatar: seaLogo,
     discord: 'Vanguard#0001',
@@ -24,14 +42,16 @@ export const INITIAL_USERS = [
     ign: 'Khinrul',
     email: 'khint@dnsc.edu.ph',
     role: 'game_manager',
-    title: 'Head Game Manager (FPS & MOBA)',
+    title: 'Head Game Manager (FPS Division)',
     program: 'BS Information Technology',
     yearLevel: '3rd Year',
     duesStatus: 'paid',
+    accountStatus: 'approved',
     joinedDate: '2023-09-01',
     avatar: seaLogo,
     discord: 'Aegis_Sam#2401',
     primaryGame: 'Valorant',
+    assignedGames: ['Valorant', 'Call of Duty: Mobile'],
   },
   {
     id: 'usr_fin_01',
@@ -92,10 +112,28 @@ export const INITIAL_USERS = [
     program: 'BS Marine Biology',
     yearLevel: '3rd Year',
     duesStatus: 'pending',
+    accountStatus: 'approved',
     joinedDate: '2024-08-18',
     avatar: seaLogo,
     discord: 'Riptide_JM#1234',
     primaryGame: 'League of Legends',
+  },
+  {
+    id: 'usr_mem_04',
+    studentId: '2025-04118',
+    name: 'Mikhaela Joy Navarro',
+    ign: 'Valkyrie',
+    email: 'mikhaela.navarro@dnsc.edu.ph',
+    role: 'member',
+    title: 'New Applicant',
+    program: 'BS Information Systems',
+    yearLevel: '1st Year',
+    duesStatus: 'unpaid',
+    accountStatus: 'pending',
+    joinedDate: '2026-11-28',
+    avatar: seaLogo,
+    discord: 'Valkyrie#3102',
+    primaryGame: 'Valorant',
   }
 ];
 
@@ -288,13 +326,13 @@ export const INITIAL_ATTENDANCE_EVENTS = [
     title: 'Inter-College Scrimmage: Tactical FPS',
     type: 'scrimmage', // scrimmage, booth, assembly, tournament
     location: 'DNSC ICT Lab 3 / Discord SEA Server',
-    date: '2026-11-13',
+    date: '2026-11-29',
     time: '17:00 - 20:00',
-    qrToken: 'NEXUS-ATT-SCRIM-20261113-T99',
-    expiresAt: '2026-11-13T20:30:00+08:00',
+    qrToken: 'NEXUS-ATT-SCRIM-20261129-T99',
+    expiresAt: '2026-12-31T23:59:59+08:00',
     active: true,
     expectedAttendees: 20,
-    createdBy: 'Samantha Cruz'
+    createdBy: 'Khint Fuentes'
   },
   {
     id: 'evt_02',
@@ -518,5 +556,57 @@ export const INITIAL_DISBURSEMENTS = [
     executiveSignedDate: null,
     disbursedDate: null,
     rejectionReason: null
+  }
+];
+
+export const INITIAL_NOTIFICATIONS = [
+  {
+    id: 'notif_01',
+    targetStudentId: '2024-02341',
+    targetRole: null,
+    title: 'Tryout Status Updated: Shortlisted',
+    message: 'Your Valorant (Division 1) tryout application has been Shortlisted with an average score of 8.6/10.',
+    type: 'tryouts',
+    read: false,
+    timestamp: '2026-11-13 11:45',
+  },
+  {
+    id: 'notif_02',
+    targetStudentId: '2023-03014',
+    targetRole: null,
+    title: 'Dues Verification Pending',
+    message: 'Your Semester 1 dues submission is currently in the Finance Officer verification queue.',
+    type: 'membership',
+    read: false,
+    timestamp: '2026-11-13 09:30',
+  }
+];
+
+export const INITIAL_MEMBERSHIP_PAYMENTS = [
+  {
+    id: 'pay_01',
+    userId: 'usr_mem_02',
+    studentId: '2024-01992',
+    studentName: 'Chloe Dela Rosa',
+    amount: 200,
+    paymentMethod: 'GCash',
+    referenceNo: 'GC-889210',
+    status: 'paid',
+    submittedAt: '2026-11-12 15:10',
+    verifiedBy: 'HANNAH LEAH D. GUANTALAO',
+    verifiedAt: '2026-11-13 09:15',
+  },
+  {
+    id: 'pay_02',
+    userId: 'usr_mem_03',
+    studentId: '2023-03014',
+    studentName: 'Joshua "Riptide" Morales',
+    amount: 200,
+    paymentMethod: 'GCash',
+    referenceNo: 'GC-992104',
+    status: 'pending',
+    submittedAt: '2026-11-13 09:25',
+    verifiedBy: null,
+    verifiedAt: null,
   }
 ];

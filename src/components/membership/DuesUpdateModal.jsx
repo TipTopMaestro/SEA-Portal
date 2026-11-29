@@ -17,6 +17,11 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
   React.useEffect(() => {
     if (targetUser) {
       setDuesStatus(targetUser.duesStatus || 'unpaid');
+      const latestPayment = portalService
+        .getMembershipPayments()
+        .find((p) => p.userId === targetUser.id || p.studentId === targetUser.studentId);
+      setPaymentMethod(latestPayment?.paymentMethod || 'GCash');
+      setRefNumber(latestPayment?.referenceNo || '');
     }
   }, [targetUser]);
 
@@ -26,22 +31,11 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      portalService.updateUserDuesStatus(targetUser.id, duesStatus, currentOfficer);
-      
-      // If marking as paid, optionally record inflow
-      if (duesStatus === 'paid' && targetUser.duesStatus !== 'paid') {
-        portalService.addInflow(
-          {
-            category: 'Membership Dues',
-            source: `Semester Dues: ${targetUser.name} (${targetUser.studentId})`,
-            amount: 200,
-            paymentMethod,
-            referenceNo: refNumber || `MANUAL-${Date.now().toString().slice(-5)}`,
-            notes: `Verified by officer ${currentOfficer.name}`
-          },
-          currentOfficer
-        );
-      }
+      portalService.updateUserDuesStatus(targetUser.id, duesStatus, currentOfficer, {
+        paymentMethod,
+        referenceNo: refNumber,
+        amount: 200,
+      });
 
       showToast(`Updated dues status for ${targetUser.name} to ${duesStatus.toUpperCase()}`, 'success');
       onUpdated();
@@ -137,7 +131,7 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
           </>
         )}
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

@@ -161,7 +161,7 @@ const QRGeneratorModal = ({ isOpen, onClose, onCreated }) => {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
                 Time-To-Live (TTL)
@@ -191,7 +191,7 @@ const QRGeneratorModal = ({ isOpen, onClose, onCreated }) => {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
@@ -215,14 +215,14 @@ const QRGeneratorModal = ({ isOpen, onClose, onCreated }) => {
           {/* QR Presentation Box (stays white so phones can scan it) */}
           <div
             ref={qrWrapRef}
-            className="relative p-5 rounded-3xl bg-[#ffffff] shadow-xl border-4 border-blue-600"
+            className="relative w-full max-w-[268px] p-3 sm:p-5 rounded-3xl bg-[#ffffff] shadow-xl border-4 border-blue-600"
           >
             <QRCodeCanvas
               value={activeEvent.qrToken}
               size={600}
               marginSize={2}
               level="H"
-              style={{ width: 220, height: 220 }}
+              className="h-auto w-full max-w-[220px] mx-auto"
             />
           </div>
 
@@ -270,7 +270,7 @@ const QRGeneratorModal = ({ isOpen, onClose, onCreated }) => {
             <span>Download QR Code</span>
           </button>
 
-          <div className="pt-3 w-full flex items-center justify-between border-t border-slate-100">
+          <div className="pt-3 w-full flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setStep('create')}
