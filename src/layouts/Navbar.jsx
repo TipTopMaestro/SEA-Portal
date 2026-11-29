@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import RoleBadge from '../components/common/RoleBadge';
-import dnscLogo from '../assets/dnscLogo.png';
+import seaLogo from '../assets/SEALOGO.jpg';
 import {
   Menu,
   X,
@@ -41,12 +41,12 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
 
         <Link to="/dashboard" className="flex items-center gap-2.5 group">
           <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 p-1 shadow-xs group-hover:border-blue-300 group-hover:shadow-blue-500/10 transition-all flex items-center justify-center overflow-hidden">
-            <img src={dnscLogo} alt="DNSC Logo" className="w-full h-full object-contain group-hover:scale-105 transition-transform" />
+            <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain group-hover:scale-105 transition-transform rounded-md" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-lg text-slate-900 font-display tracking-wider">
-                NEXUS<span className="text-blue-600">SEA</span>
+                <span className="text-black-600">SEA</span>Portal
               </span>
               <span className="hidden sm:inline-block text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold">
                 DNSC ESPORTS

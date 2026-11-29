@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import dnscLogo from '../../assets/dnscLogo.png';
+import seaLogo from '../../assets/SEALOGO.jpg';
 import { Shield, Gamepad2, Coins, User, ArrowRight, Lock, Mail, AlertCircle } from 'lucide-react';
 
 const LoginPage = () => {
@@ -65,11 +65,11 @@ const LoginPage = () => {
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center z-10 px-4">
         {/* Brand Logo */}
         <div className="mx-auto w-16 h-16 rounded-2xl bg-white border border-slate-200 p-1.5 shadow-lg shadow-blue-500/10 flex items-center justify-center">
-          <img src={dnscLogo} alt="DNSC Logo" className="w-full h-full object-contain" />
+          <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain rounded-2xl" />
         </div>
 
         <h2 className="mt-4 text-3xl font-extrabold text-slate-900 font-display tracking-wider">
-          NEXUS<span className="text-blue-600">SEA</span>
+          SEA<span className="text-blue-600">Portal</span>
         </h2>
         <p className="mt-1 text-xs text-slate-500 font-mono font-medium">
           DNSC STUDENT ESPORTS ACADEMY PORTAL
