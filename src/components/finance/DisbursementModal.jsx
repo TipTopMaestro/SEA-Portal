@@ -3,7 +3,7 @@ import Modal from '../common/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
-import { Upload, Check } from 'lucide-react';
+import { Upload, Check, CheckCircle2 } from 'lucide-react';
 
 const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEventId = '' }) => {
   const { user } = useAuth();
@@ -23,6 +23,7 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [uploadedPreview, setUploadedPreview] = useState(null);
+  const [submittedRequest, setSubmittedRequest] = useState(null);
 
   const validate = () => {
     const errs = {};
@@ -70,14 +71,13 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
         ? events.find((item) => item.title.toLowerCase() === eventName.toLowerCase())
           || portalService.createFinanceEvent(eventName, user)
         : null;
-      portalService.createDisbursementRequest({
+      const request = portalService.createDisbursementRequest({
         ...formData,
         eventId: event?.id || null,
         eventTitle: event?.title || 'General / Unassigned',
       }, user);
-      showToast(`Disbursement request for PHP ${Number(formData.amount).toLocaleString()} submitted to Finance!`, 'success');
       onCreated();
-      onClose();
+      setSubmittedRequest(request);
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -85,15 +85,28 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
     }
   };
 
+  const handleClose = () => {
+    setSubmittedRequest(null);
+    onClose();
+  };
+
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      title="Submit Disbursement Request Voucher"
-      subtitle="Request funds for hardware, scrimmage lab supplies, transport, or tournament entry fees"
+      onClose={handleClose}
+      title={submittedRequest ? 'Request Submitted' : 'Submit Disbursement Request Voucher'}
+      subtitle={
+        submittedRequest
+          ? 'Your request has been sent to Finance for review.'
+          : 'Request funds for hardware, scrimmage lab supplies, transport, or tournament entry fees'
+      }
       maxWidth="max-w-xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4"
+        hidden={Boolean(submittedRequest)}
+      >
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
             Event Ledger
@@ -224,7 +237,7 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
           >
             Cancel
@@ -239,6 +252,26 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
           </button>
         </div>
       </form>
+      {submittedRequest && (
+        <div className="flex flex-col items-center gap-3 py-2 text-center">
+          <CheckCircle2 className="h-12 w-12 text-emerald-500" />
+          <div>
+            <h4 className="text-sm font-bold text-slate-900">
+              {submittedRequest.title}
+            </h4>
+            <p className="mt-1 text-xs text-slate-500">
+              PHP {submittedRequest.amount.toLocaleString()} submitted for approval.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="mt-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-emerald-500"
+          >
+            Done
+          </button>
+        </div>
+      )}
     </Modal>
   );
 };

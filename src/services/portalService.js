@@ -398,13 +398,20 @@ export const portalService = {
   // --- MEMBERSHIP PAYMENTS & DUES ---
   getMembershipPayments: () => getStored(STORAGE_KEYS.MEMBERSHIP_PAYMENTS, INITIAL_MEMBERSHIP_PAYMENTS),
 
-  submitMembershipPayment: (userId, { amount = 200, paymentMethod = 'GCash', referenceNo }, actor) => {
+  submitMembershipPayment: (
+    userId,
+    { amount = 200, paymentMethod = 'GCash', referenceNo, receiptName, receiptUrl },
+    actor
+  ) => {
     const users = portalService.getUsers();
     const targetUser = users.find((u) => u.id === userId);
     if (!targetUser) throw new Error('User not found');
 
     const cleanRef = String(referenceNo || '').trim();
     if (!cleanRef) throw new Error('Payment reference number is required.');
+    if (paymentMethod === 'GCash' && !receiptUrl) {
+      throw new Error('A GCash receipt image is required.');
+    }
 
     targetUser.duesStatus = 'pending';
     setStored(STORAGE_KEYS.USERS, users);
@@ -418,6 +425,8 @@ export const portalService = {
       amount: Number(amount) || 200,
       paymentMethod,
       referenceNo: cleanRef,
+      receiptName: receiptName || null,
+      receiptUrl: receiptUrl || null,
       status: 'pending',
       submittedAt: formatNowTimestamp(),
       verifiedBy: null,

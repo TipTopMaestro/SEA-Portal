@@ -65,7 +65,7 @@ const LoginPage = () => {
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center z-10 px-4">
         {/* Brand Logo */}
         <div className="mx-auto w-16 h-16 rounded-2xl bg-white border border-slate-200 p-1.5 shadow-lg shadow-blue-500/10 flex items-center justify-center">
-          <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain rounded-2xl" />
+          <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain rounded-xl" />
         </div>
 
         <h2 className="mt-4 text-3xl font-extrabold text-slate-900 font-display tracking-wider">

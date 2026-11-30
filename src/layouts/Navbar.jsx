@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { portalService } from '../services/portalService';
 import RoleBadge from '../components/common/RoleBadge';
@@ -7,19 +7,16 @@ import seaLogo from '../assets/SEALOGO.jpg';
 import {
   Menu,
   X,
-  LogOut,
   ChevronDown,
   Bell,
   CheckCheck
 } from 'lucide-react';
 
 const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
-  const { user, role, switchRole, logout, ROLES } = useAuth();
+  const { user, role, switchRole, ROLES } = useAuth();
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const navigate = useNavigate();
-
   const loadNotifications = useCallback(() => {
     setNotifications(portalService.getNotificationsForUser(user));
   }, [user]);
@@ -31,11 +28,6 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
   }, [loadNotifications]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
 
   const roleOptions = [
     { role: ROLES.ADMIN, label: 'Administrator', desc: 'Account approvals, edits, deactivation, roles' },
@@ -224,19 +216,19 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
               </span>
             </div>
 
-            <img
-              src={user.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.ign}`}
-              alt={user.name}
-              className="hidden sm:block shrink-0 w-8 h-8 rounded-full border border-slate-200 object-cover bg-slate-100"
-            />
-
-            <button
-              onClick={handleLogout}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors focus:outline-none cursor-pointer"
-              title="Sign Out"
+            <Link
+              to="/profile"
+              aria-label="Open my profile"
+              title="My Profile"
+              className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
-              <LogOut className="w-4 h-4" />
-            </button>
+              <img
+                src={user.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.ign}`}
+                alt=""
+                className="block h-8 w-8 rounded-full border border-slate-200 bg-slate-100 object-cover"
+              />
+            </Link>
+
           </div>
         )}
       </div>

@@ -354,7 +354,7 @@ const DashboardPage = () => {
               <div>
                 <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold">Launch</span>
                 <div className="text-xs font-bold text-slate-900 font-display group-hover:text-amber-700">
-                  Scrimmage QR
+                  Attendance Sessions
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 group-hover:translate-x-1 transition-transform" />

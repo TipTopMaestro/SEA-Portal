@@ -10,6 +10,7 @@ import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
+import ProfilePage from './pages/profile/ProfilePage';
 import HRManagementPage from './pages/hr/HRManagementPage';
 import MembershipPage from './pages/membership/MembershipPage';
 import TryoutsPage from './pages/tryouts/TryoutsPage';
@@ -44,6 +45,16 @@ function App() {
 
               {/* Module 6: Dashboards & Role Analytics - Accessible to all authenticated users */}
               <Route path="dashboard" element={<DashboardPage />} />
+
+              {/* Personal profile */}
+              <Route
+                path="profile"
+                element={
+                  <ProtectedRoute allowedRoles={ROUTE_ROLES['/profile']}>
+                    <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Module 1: Account & RBAC Management */}
               <Route
