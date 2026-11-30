@@ -187,10 +187,10 @@ const MembershipPage = () => {
     <div className="space-y-6">
       <PageHeader
         role={currentUser?.role}
-        title="Registration & Membership Dues"
+        title={canViewRoster ? 'Registration & Membership Dues' : 'Membership Dues'}
         description={canViewRoster
           ? 'Track student varsity profiles, digital credential passes, and semester organizational dues settlements.'
-          : 'View your personal digital varsity pass, membership standing, and payment status.'}
+          : 'Your varsity pass, dues status, and payment details.'}
         actions={canExportMembers && (
           <ExportButton data={users} filename="dnsc_membership_dues" label="Export Dues Report" />
         )}
@@ -198,7 +198,7 @@ const MembershipPage = () => {
 
       {/* Org-Wide KPI Cards (Officers Only - hidden from general members) */}
       {canViewRoster && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           <StatCard
             title="Total Academy Members"
             value={totalMembers}
@@ -253,108 +253,85 @@ const MembershipPage = () => {
             <StatusBadge status={currentUser?.duesStatus} />
           </div>
         ) : (
-        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-2 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
           <div>
-            <div className="flex items-start justify-between pb-4 border-b border-slate-100 mb-4">
-              <div>
-                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
-                  Membership Dues Status
+            <div className="mb-3 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Membership Dues
                 </span>
-                <div className="flex items-center gap-2 mt-1">
-                  <h3 className="text-xl font-extrabold text-slate-900 font-display">
-                    Semester 1 Academy Operational Dues
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 font-display sm:text-lg">
+                    Semester 1
                   </h3>
                   <StatusBadge status={currentUser?.duesStatus} />
                 </div>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-500 font-mono block">Fee Amount</span>
-                <span className="text-2xl font-black text-blue-600 font-display">
-                  ₱200.00
+              <div className="shrink-0 text-right">
+                <span className="block text-[10px] font-medium text-slate-500">Amount due</span>
+                <span className="text-xl font-bold text-blue-600 font-display sm:text-2xl">
+                  ₱200
                 </span>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Membership dues fund academy scrimmages, high-speed fiber internet lab reservations, competitive jersey subsidies, and tournament entry fees for DNSC teams.
+            <p className="mb-3 text-[11px] leading-relaxed text-slate-600">
+              Supports academy activities and tournament costs.
             </p>
 
-            {/* Dues Condition Message */}
             {currentUser?.duesStatus === 'paid' ? (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-emerald-800 shadow-2xs">
-                <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-                <div className="text-xs">
-                  <span className="font-bold font-display uppercase tracking-wider block text-emerald-900">
-                    Account In Good Standing
-                  </span>
-                  Your 1st Semester dues are fully paid and verified. You are eligible for varsity tryouts, bootcamp lab access, and official jersey orders.
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-800">
+                <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                <div className="min-w-0 text-xs leading-snug">
+                  <span className="font-semibold text-emerald-900">Paid and verified</span>
+                  <span className="ml-1">You’re in good standing.</span>
                 </div>
               </div>
             ) : currentUser?.duesStatus === 'pending' ? (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-3 text-amber-800 shadow-2xs">
-                <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-                <div className="text-xs">
-                  <span className="font-bold font-display uppercase tracking-wider block text-amber-900">
-                    Payment Under Verification
-                  </span>
-                  Your payment submission is queued in the Finance Officer review pipeline. Once confirmed, your status will turn to Paid.
+              <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-800">
+                <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                <div className="min-w-0 text-xs leading-snug">
+                  <span className="font-semibold text-amber-900">Payment submitted</span>
+                  <span className="ml-1">Waiting for verification.</span>
                 </div>
               </div>
             ) : (
-              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-3 text-rose-800 shadow-2xs">
-                <div className="flex items-center gap-3">
-                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                  <div className="text-xs">
-                    <span className="font-bold font-display uppercase tracking-wider block text-rose-900">
-                      Dues Pending Settlement
-                    </span>
-                    Please settle your ₱200 organization fee to activate varsity tournament eligibility.
+              <div className="flex flex-col gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-800 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <div className="min-w-0 text-xs leading-snug">
+                    <span className="font-semibold text-rose-900">Payment required</span>
+                    <span className="ml-1">Submit proof to verify your dues.</span>
                   </div>
                 </div>
-
                 <button
                   onClick={() => setIsPayProofModalOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs font-display uppercase tracking-wider transition-all shadow-xs shrink-0 cursor-pointer"
+                  className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500 sm:w-auto"
                 >
-                  Pay / Submit Proof
+                  <Send className="h-3.5 w-3.5" />
+                  Submit Proof
                 </button>
               </div>
             )}
           </div>
 
-          {/* Quick Payment Instructions Banner */}
-          <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-700">Payment Channels:</span>
-              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono font-medium">
-                GCash: 0917-882-9901
-              </span>
-              <span className="hidden sm:inline">or Treasury Desk (ICT Lab 3)</span>
-            </div>
-
-            {currentUser?.duesStatus !== 'paid' && (
-              <button
-                onClick={() => setIsPayProofModalOpen(true)}
-                className="text-blue-600 hover:text-blue-700 font-display font-semibold flex items-center gap-1 cursor-pointer"
-              >
-                <span>Submit Payment Proof</span>
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-[10px] text-slate-500 sm:text-[11px]">
+            <span><strong className="font-semibold text-slate-700">GCash</strong> 0917-882-9901</span>
+            <span>Treasury Desk · ICT Lab 3</span>
           </div>
 
           {myPayments.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-bold block">
-                My Payment Records
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Recent payments
               </span>
               {myPayments.slice(0, 3).map((p) => (
-                <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-semibold text-slate-800">₱{p.amount} • {p.paymentMethod}</span>
-                    <span className="text-[11px] text-slate-500 font-mono block">
-                      Ref: {p.referenceNo} • Submitted: {p.submittedAt}
-                      {p.verifiedBy ? ` • Verified by ${p.verifiedBy}` : ''}
+                <div key={p.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="block font-semibold text-slate-800">₱{p.amount} · {p.paymentMethod}</span>
+                    <span className="block truncate text-[10px] text-slate-500">
+                      Ref: {p.referenceNo} · Submitted: {p.submittedAt}
+                      {p.verifiedBy ? ` · Verified by ${p.verifiedBy}` : ''}
                     </span>
                   </div>
                   <StatusBadge status={p.status} />

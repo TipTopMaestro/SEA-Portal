@@ -1,5 +1,6 @@
 // DNSC Student Esports Academy (NexusSEA) Initial Mock Data
 import seaLogo from '../assets/SEALOGO.jpg';
+import { TRYOUT_GAME_CONFIG } from './tryoutConfig';
 export const INITIAL_USERS = [
   {
     id: '1111',
@@ -139,11 +140,11 @@ export const INITIAL_USERS = [
 ];
 
 export const INITIAL_GAMES = [
-  { id: 'val', name: 'Valorant', genre: 'Tactical FPS', teamSize: 5, bannerColor: 'from-rose-600 to-red-900' },
-  { id: 'mlbb', name: 'Mobile Legends: Bang Bang', genre: 'MOBA Mobile', teamSize: 5, bannerColor: 'from-amber-500 to-orange-800' },
-  { id: 'lol', name: 'League of Legends: PC', genre: 'MOBA PC', teamSize: 5, bannerColor: 'from-cyan-600 to-blue-900' },
-  { id: 'codm', name: 'Call of Duty: Mobile', genre: 'FPS Mobile', teamSize: 5, bannerColor: 'from-emerald-600 to-green-950' },
-  { id: 'tekken', name: 'Tekken 8', genre: 'Fighting Game (FGC)', teamSize: 1, bannerColor: 'from-purple-600 to-indigo-950' }
+  { id: 'val', name: 'Valorant', genre: 'Tactical FPS', teamSize: 5, bannerColor: 'from-rose-600 to-red-900', ...TRYOUT_GAME_CONFIG.Valorant },
+  { id: 'mlbb', name: 'Mobile Legends: Bang Bang', genre: 'MOBA Mobile', teamSize: 5, bannerColor: 'from-amber-500 to-orange-800', ...TRYOUT_GAME_CONFIG['Mobile Legends: Bang Bang'] },
+  { id: 'lol', name: 'League of Legends: PC', genre: 'MOBA PC', teamSize: 5, bannerColor: 'from-cyan-600 to-blue-900', ...TRYOUT_GAME_CONFIG['League of Legends: PC'] },
+  { id: 'codm', name: 'Call of Duty: Mobile', genre: 'FPS Mobile', teamSize: 5, bannerColor: 'from-emerald-600 to-green-950', ...TRYOUT_GAME_CONFIG['Call of Duty: Mobile'] },
+  { id: 'tekken', name: 'Tekken 8', genre: 'Fighting Game (FGC)', teamSize: 1, bannerColor: 'from-purple-600 to-indigo-950', ...TRYOUT_GAME_CONFIG['Tekken 8'] }
 ];
 
 export const INITIAL_ACTIVITY_LOGS = [
@@ -161,7 +162,7 @@ export const INITIAL_ACTIVITY_LOGS = [
     officerName: 'Samantha Cruz',
     officerRole: 'game_manager',
     action: 'Shortlisted Applicant',
-    details: 'Moved Kristoff Ramos (Phoenix) to Shortlisted for Valorant Roster A',
+    details: 'Moved Bryl James Pagalan (princesscupcake) to Shortlisted for Valorant Roster A',
     timestamp: '2026-11-13 11:45',
     type: 'tryouts'
   },
@@ -197,18 +198,21 @@ export const INITIAL_ACTIVITY_LOGS = [
 export const INITIAL_TRYOUTS = [
   {
     id: 'try_01',
-    applicantName: 'Kristoff Ramos',
-    ign: 'Phoenix',
+    applicantName: 'Bryl James Pagalan',
+    ign: 'princesscupcake',
     studentId: '2024-02341',
-    email: 'kristoff.ramos@dnsc.edu.ph',
+    email: 'pagalan.bryl@dnsc.edu.ph',
     discord: 'PhoenixFlame#4591',
     game: 'Valorant',
+    eventId: 'tryout_event_val',
     division: 'Division 1 (Varsity)',
     type: 'individual',
     rank: 'Ascendant 2',
+    currentRank: 'Ascendant 2',
+    peakRank: 'Ascendant 2',
     primaryRole: 'Duelist (Jett/Reyna)',
     secondaryRole: 'Initiator (Sova)',
-    trackerUrl: 'https://tracker.gg/valorant/profile/riot/Phoenix%23SEA',
+    trackerUrl: '',
     notes: 'Aggressive entry fragger, collegiate tournament experience in high school.',
     status: 'Shortlisted', // Pending, Under Review, Shortlisted, Scheduled, Accepted, Rejected
     appliedDate: '2026-11-10',
@@ -229,9 +233,13 @@ export const INITIAL_TRYOUTS = [
     email: 'vince.lopez@dnsc.edu.ph',
     discord: 'EclipseCap#9921',
     game: 'Mobile Legends: Bang Bang',
+    eventId: 'tryout_event_mlbb',
     division: 'Division 1 (Varsity)',
     type: 'team',
+    teamMembers: 'Vince Lopez (EclipseCap), EclipseAce, EclipseNova, EclipseByte, EclipseRay',
     rank: 'Mythical Immortal (112 Stars)',
+    currentRank: 'Mythical Immortal (112 Stars)',
+    peakRank: 'Mythical Immortal (112 Stars)',
     primaryRole: 'Full 5-Man Roster',
     secondaryRole: 'Roam / Jungler Synergy',
     trackerUrl: 'https://mlbb.gg/teams/dnsc-eclipse',
@@ -255,9 +263,12 @@ export const INITIAL_TRYOUTS = [
     email: 'andrea.beltran@dnsc.edu.ph',
     discord: 'Starlight#1010',
     game: 'League of Legends: PC',
+    eventId: 'tryout_event_lol',
     division: 'Division 2 (Academy)',
     type: 'individual',
     rank: 'Emerald 1',
+    currentRank: 'Emerald 1',
+    peakRank: 'Emerald 1',
     primaryRole: 'Mid Laner (Ahri, Syndra)',
     secondaryRole: 'Support (Nami, Lulu)',
     trackerUrl: 'https://u.gg/lol/profile/ph/starlight',
@@ -275,9 +286,12 @@ export const INITIAL_TRYOUTS = [
     email: 'dexter.ocampo@dnsc.edu.ph',
     discord: 'Havoc_CODM#3311',
     game: 'Call of Duty: Mobile',
+    eventId: 'tryout_event_codm',
     division: 'Division 1 (Varsity)',
     type: 'individual',
     rank: 'Legendary (12,400 pts)',
+    currentRank: 'Legendary (12,400 pts)',
+    peakRank: 'Legendary (12,400 pts)',
     primaryRole: 'Slayer / SMG (QQ9)',
     secondaryRole: 'Anchor / AR',
     trackerUrl: '',
@@ -301,9 +315,12 @@ export const INITIAL_TRYOUTS = [
     email: 'raphael.sanchez@dnsc.edu.ph',
     discord: 'IronFist_Raphy#777',
     game: 'Tekken 8',
+    eventId: 'tryout_event_tekken',
     division: 'Division 1 (Varsity)',
     type: 'individual',
     rank: 'Tekken Emperor (Reina/Jin)',
+    currentRank: 'Tekken Emperor',
+    peakRank: 'Tekken Emperor (Reina/Jin)',
     primaryRole: 'FGC Soloist',
     secondaryRole: 'Mishima Specialist',
     trackerUrl: '',
@@ -369,8 +386,8 @@ export const INITIAL_ATTENDANCE_RECORDS = [
     eventId: 'evt_01',
     eventTitle: 'Inter-College Scrimmage: Tactical FPS',
     studentId: '2024-02341',
-    studentName: 'Kristoff Ramos',
-    ign: 'Phoenix',
+    studentName: 'Bryl James Pagalan',
+    ign: 'princesscupcake',
     scanTimestamp: '2026-11-13 17:05:12',
     status: 'Verified Present',
     scanMethod: 'Mobile Camera QR Scan'
@@ -402,8 +419,8 @@ export const INITIAL_ATTENDANCE_RECORDS = [
     eventId: 'evt_03',
     eventTitle: 'General Academy Assembly & Orientation Q4',
     studentId: '2024-02341',
-    studentName: 'Kristoff Ramos',
-    ign: 'Phoenix',
+    studentName: 'Bryl James Pagalan',
+    ign: 'princesscupcake',
     scanTimestamp: '2026-11-08 13:02:10',
     status: 'Verified Present',
     scanMethod: 'Mobile Camera QR Scan'

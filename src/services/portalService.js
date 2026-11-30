@@ -9,12 +9,25 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_MEMBERSHIP_PAYMENTS
 } from './mockData';
+import {
+  INITIAL_TRYOUT_EVENTS,
+  calculateWeightedScore,
+  getNextTryoutStatuses,
+  isActiveApplicationStatus,
+  normalizeTryoutStatus,
+  getRosterSelectionKey,
+  TRYOUT_DIVISIONS,
+  TRYOUT_GAME_CONFIG,
+  validateRosterSelection,
+} from './tryoutConfig';
 
 // Storage keys
 const STORAGE_KEYS = {
   USERS: 'nexus_sea_users',
   ACTIVITY_LOGS: 'nexus_sea_activity_logs',
   TRYOUTS: 'nexus_sea_tryouts',
+  TRYOUT_EVENTS: 'nexus_sea_tryout_events',
+  ROSTER_PROPOSALS: 'nexus_sea_roster_proposals',
   ATTENDANCE_EVENTS: 'nexus_sea_attendance_events',
   ATTENDANCE_RECORDS: 'nexus_sea_attendance_records',
   FINANCE_INFLOWS: 'nexus_sea_finance_inflows',
@@ -80,6 +93,12 @@ export const initializeStorage = () => {
   if (!localStorage.getItem(STORAGE_KEYS.TRYOUTS)) {
     localStorage.setItem(STORAGE_KEYS.TRYOUTS, JSON.stringify(INITIAL_TRYOUTS));
   }
+  if (!localStorage.getItem(STORAGE_KEYS.TRYOUT_EVENTS)) {
+    localStorage.setItem(STORAGE_KEYS.TRYOUT_EVENTS, JSON.stringify(INITIAL_TRYOUT_EVENTS));
+  }
+  if (!localStorage.getItem(STORAGE_KEYS.ROSTER_PROPOSALS)) {
+    localStorage.setItem(STORAGE_KEYS.ROSTER_PROPOSALS, JSON.stringify([]));
+  }
   if (!localStorage.getItem(STORAGE_KEYS.ATTENDANCE_EVENTS)) {
     localStorage.setItem(STORAGE_KEYS.ATTENDANCE_EVENTS, JSON.stringify(INITIAL_ATTENDANCE_EVENTS));
   }
@@ -104,6 +123,38 @@ export const initializeStorage = () => {
   }
   if (!localStorage.getItem(STORAGE_KEYS.MEMBERSHIP_PAYMENTS)) {
     localStorage.setItem(STORAGE_KEYS.MEMBERSHIP_PAYMENTS, JSON.stringify(INITIAL_MEMBERSHIP_PAYMENTS));
+  }
+  const seededTryout = INITIAL_TRYOUTS.find((tryout) => tryout.id === 'try_01');
+  if (seededTryout) {
+    correctStoredRecords(STORAGE_KEYS.TRYOUTS, INITIAL_TRYOUTS, {
+      try_01: {
+        applicantName: seededTryout.applicantName,
+        ign: seededTryout.ign,
+        studentId: seededTryout.studentId,
+        email: seededTryout.email,
+        discord: seededTryout.discord,
+        trackerUrl: seededTryout.trackerUrl,
+        eventId: 'tryout_event_val',
+        currentRank: seededTryout.currentRank,
+        peakRank: seededTryout.peakRank,
+      },
+      try_02: {
+        teamMembers: INITIAL_TRYOUTS.find((tryout) => tryout.id === 'try_02')?.teamMembers || '',
+        eventId: 'tryout_event_mlbb',
+      },
+      try_03: { eventId: 'tryout_event_lol' },
+      try_04: { eventId: 'tryout_event_codm' },
+      try_05: { eventId: 'tryout_event_tekken' },
+    });
+    correctStoredRecords(STORAGE_KEYS.ACTIVITY_LOGS, INITIAL_ACTIVITY_LOGS, {
+      act_02: {
+        details: `Moved ${seededTryout.applicantName} (${seededTryout.ign}) to Shortlisted for ${seededTryout.game} Roster A`,
+      },
+    });
+    correctStoredRecords(STORAGE_KEYS.ATTENDANCE_RECORDS, INITIAL_ATTENDANCE_RECORDS, {
+      rec_01: { studentName: seededTryout.applicantName, ign: seededTryout.ign },
+      rec_04: { studentName: seededTryout.applicantName, ign: seededTryout.ign },
+    });
   }
   // Ensure existing stored users have admin user & game manager assignedGames if upgraded from older cache
   try {
@@ -147,6 +198,154 @@ const setStored = (key, data) => {
     localStorage.setItem(key, JSON.stringify(data));
   } catch (e) {
     console.error('Error writing localStorage for key', key, e);
+    throw new Error('Unable to save changes in this browser. Check available storage and try again.');
+  }
+};
+
+function correctStoredRecords(storageKey, fallback, corrections) {
+  const records = getStored(storageKey, fallback);
+  let changed = false;
+  const correctedRecords = records.map((record) => {
+    const correction = corrections[record.id];
+    if (!correction || Object.entries(correction).every(([key, value]) => record[key] === value)) {
+      return record;
+    }
+    changed = true;
+    return { ...record, ...correction };
+  });
+  if (changed) setStored(storageKey, correctedRecords);
+}
+
+const hasGameScope = (user, game) => {
+  if (user?.role === 'admin') return true;
+  const gameKey = String(game || '').toLowerCase();
+  if (!gameKey) return false;
+  return (user?.assignedGames || []).some((assignedGame) => {
+    const assignedKey = String(assignedGame).toLowerCase();
+    if (!assignedKey) return false;
+    return assignedKey === gameKey || assignedKey.includes(gameKey) || gameKey.includes(assignedKey);
+  });
+};
+
+const assertGameManager = (user, game) => {
+  if (user?.role === 'admin') return;
+  if (user?.role !== 'game_manager' || !hasGameScope(user, game)) {
+    throw new Error('You are not authorized to manage this game.');
+  }
+};
+
+const assertEvaluator = (user, event) => {
+  if (user?.role === 'admin') return;
+  if (user?.role === 'game_manager' && hasGameScope(user, event.game)) return;
+  if (
+    user?.role === 'evaluator' &&
+    event.assignedEvaluatorIds?.includes(user.id) &&
+    hasGameScope(user, event.game)
+  ) return;
+  throw new Error('You are not assigned to evaluate this tryout.');
+};
+
+const normalizeTryoutEventData = (data) => {
+  if (typeof data.title !== 'string' || !data.title.trim() || !TRYOUT_GAME_CONFIG[data.game]) {
+    throw new Error('A title and supported game are required.');
+  }
+  const startsAt = new Date(data.startsAt).getTime();
+  const deadline = new Date(data.applicationDeadline).getTime();
+  if (!Number.isFinite(startsAt) || !Number.isFinite(deadline) || deadline > startsAt) {
+    throw new Error('Enter valid dates and set the application deadline before the tryout.');
+  }
+  const startingPlayers = Number(data.startingPlayers);
+  const substituteSlots = Number(data.substituteSlots);
+  if (!Number.isInteger(startingPlayers) || startingPlayers < 1 ||
+      !Number.isInteger(substituteSlots) || substituteSlots < 0) {
+    throw new Error('Roster player and substitute counts must be valid whole numbers.');
+  }
+  if (!TRYOUT_DIVISIONS.includes(data.division)) {
+    throw new Error('Choose a supported tryout division.');
+  }
+  const assignedEvaluatorIds = [...new Set(Array.isArray(data.assignedEvaluatorIds) ? data.assignedEvaluatorIds : [])];
+  assignedEvaluatorIds.forEach((evaluatorId) => {
+    const evaluator = portalService.getUserById(evaluatorId);
+    if (
+      !evaluator ||
+      !['admin', 'game_manager', 'evaluator'].includes(evaluator.role) ||
+      (evaluator.role !== 'admin' && !hasGameScope(evaluator, data.game))
+    ) {
+      throw new Error('Each evaluator must be assigned to this game.');
+    }
+  });
+  const stages = Array.isArray(data.stages)
+    ? data.stages
+    : String(data.stages || '').split(',');
+
+  return {
+    title: data.title.trim(),
+    game: data.game,
+    division: data.division,
+    format: String(data.format || '').trim() || 'Custom',
+    startsAt: data.startsAt,
+    applicationDeadline: data.applicationDeadline,
+    startingPlayers,
+    substituteSlots,
+    eligibilityRequirements: String(data.eligibilityRequirements || '').trim(),
+    stages: stages.map((stage) => String(stage).trim()).filter(Boolean),
+    assignedEvaluatorIds,
+  };
+};
+
+const getTryoutEvent = (eventId) =>
+  portalService.getTryoutEvents().find((event) => event.id === eventId);
+
+const addRosterRevision = (roster, user) => {
+  const snapshot = {
+    teamName: roster.teamName,
+    synergyNotes: roster.synergyNotes,
+    starters: roster.starters,
+    substitutes: roster.substitutes,
+    captainApplicationId: roster.captainApplicationId,
+    captainMemberName: roster.captainMemberName,
+    status: roster.status,
+  };
+  return {
+    ...roster,
+    revisions: [
+      ...(roster.revisions || []),
+      {
+        id: `revision_${Date.now()}`,
+        changedBy: user?.name || 'Unknown',
+        changedAt: formatNowTimestamp(),
+        snapshot,
+      },
+    ],
+  };
+};
+
+const validateRosterApplicants = (entries, event, applications) => {
+  const playerKeys = [];
+  entries.forEach((entry) => {
+    const application = applications.find((item) =>
+      item.id === entry.applicationId &&
+      item.eventId === event.id &&
+      item.status === 'Shortlisted'
+    );
+    if (!application) throw new Error('Roster candidates must be shortlisted applicants for this event.');
+    if (application.type === 'team') {
+      const members = String(application.teamMembers || '')
+        .split(',')
+        .map((member) => member.trim().toLowerCase())
+        .filter(Boolean);
+      if (!entry.memberName || !members.includes(String(entry.memberName).trim().toLowerCase())) {
+        throw new Error('Choose a listed member of the shortlisted team application.');
+      }
+      playerKeys.push(String(entry.memberName).trim().toLowerCase());
+    } else if (entry.memberName) {
+      throw new Error('Individual applicants cannot be assigned as multiple team members.');
+    } else {
+      playerKeys.push(String(application.ign || '').trim().toLowerCase());
+    }
+  });
+  if (new Set(playerKeys).size !== playerKeys.length) {
+    throw new Error('A player cannot appear more than once in the same roster.');
   }
 };
 
@@ -366,7 +565,7 @@ export const portalService = {
     const oldRole = targetUser.role;
     targetUser.role = newRole;
     if (newTitle) targetUser.title = newTitle;
-    if (newRole === 'game_manager' && Array.isArray(assignedGames) && assignedGames.length > 0) {
+    if (['game_manager', 'evaluator'].includes(newRole) && Array.isArray(assignedGames) && assignedGames.length > 0) {
       targetUser.assignedGames = assignedGames;
     }
 
@@ -636,120 +835,565 @@ export const portalService = {
   },
 
   // --- TRYOUTS ---
-  getTryouts: () => getStored(STORAGE_KEYS.TRYOUTS, INITIAL_TRYOUTS),
+  getTryouts: () => getStored(STORAGE_KEYS.TRYOUTS, INITIAL_TRYOUTS).map((tryout) => ({
+    ...tryout,
+    status: normalizeTryoutStatus(tryout.status),
+    currentRank: tryout.currentRank || tryout.rank || '',
+    peakRank: tryout.peakRank || tryout.rank || '',
+  })),
+
+  getTryoutEvents: () => getStored(STORAGE_KEYS.TRYOUT_EVENTS, INITIAL_TRYOUT_EVENTS),
+
+  createTryoutEvent: (data, manager) => {
+    assertGameManager(manager, data.game);
+    const details = normalizeTryoutEventData(data);
+    const event = {
+      id: `tryout_event_${Date.now()}`,
+      ...details,
+      status: data.status === 'open' ? 'open' : 'draft',
+      createdById: manager.id,
+      createdByName: manager.name,
+      createdAt: formatNowTimestamp(),
+    };
+    const events = portalService.getTryoutEvents();
+    setStored(STORAGE_KEYS.TRYOUT_EVENTS, [event, ...events]);
+    portalService.addActivityLog(
+      manager.name,
+      manager.role,
+      'Created Tryout Event',
+      `${event.title} for ${event.game} (${event.division}).`,
+      'tryouts'
+    );
+    return event;
+  },
+
+  updateTryoutEvent: (eventId, changes, manager) => {
+    const events = portalService.getTryoutEvents();
+    const event = events.find((item) => item.id === eventId);
+    if (!event) throw new Error('Tryout event not found.');
+    assertGameManager(manager, event.game);
+    if (changes.game && changes.game !== event.game) {
+      throw new Error('A tryout event game cannot be changed after creation.');
+    }
+    if (changes.status !== undefined && !['draft', 'open', 'closed'].includes(changes.status)) {
+      throw new Error('Invalid tryout event status.');
+    }
+    const details = normalizeTryoutEventData({ ...event, ...changes, game: event.game });
+    if (changes.status === 'open' && new Date(details.applicationDeadline) <= new Date()) {
+      throw new Error('The application deadline has passed; update it before opening this event.');
+    }
+    const divisionChanged = details.division !== event.division;
+    const scheduleChanged =
+      details.startsAt !== event.startsAt ||
+      details.applicationDeadline !== event.applicationDeadline;
+    Object.assign(event, details, { status: changes.status || event.status });
+    event.updatedAt = formatNowTimestamp();
+    setStored(STORAGE_KEYS.TRYOUT_EVENTS, events);
+    if (divisionChanged) {
+      const tryouts = portalService.getTryouts();
+      tryouts.forEach((application) => {
+        if (application.eventId === event.id) application.division = details.division;
+      });
+      setStored(STORAGE_KEYS.TRYOUTS, tryouts);
+    }
+    if (scheduleChanged) {
+      portalService.getTryouts()
+        .filter((application) => application.eventId === event.id)
+        .forEach((application) => portalService.addNotification({
+          targetUserId: application.userId || null,
+          targetStudentId: application.studentId,
+          title: 'Tryout Schedule Updated',
+          message: `${event.title} has an updated tryout date or application deadline.`,
+          type: 'tryouts',
+        }));
+    }
+    portalService.addActivityLog(
+      manager.name,
+      manager.role,
+      'Updated Tryout Event',
+      changes.status
+        ? `${event.title} was ${event.status}.`
+        : `${event.title} details were updated.`,
+      'tryouts'
+    );
+    return event;
+  },
 
   createTryoutApplication: (data, currentUser) => {
+    if (currentUser?.role !== 'member' || (currentUser.accountStatus || 'approved') !== 'approved') {
+      throw new Error('Only approved members can submit tryout applications.');
+    }
+    if (!data || typeof data !== 'object') throw new Error('Application details are required.');
+    const event = getTryoutEvent(data.eventId);
+    if (!event || event.status !== 'open') {
+      throw new Error('This tryout is not open for applications.');
+    }
+    if (new Date(event.applicationDeadline) <= new Date()) {
+      throw new Error('The application deadline has passed.');
+    }
+    if (event.game !== data.game || event.division !== data.division) {
+      throw new Error('The selected tryout does not match the game and division.');
+    }
+    if (!['individual', 'team'].includes(data.type || 'individual')) {
+      throw new Error('Choose an individual or team application.');
+    }
+    if (data.type === 'team' && event.game === 'Tekken 8') {
+      throw new Error('Tekken 8 applications are individual entries only.');
+    }
+    if (data.type === 'team') {
+      const teamMembers = String(data.teamMembers || '').split(',').map((member) => member.trim()).filter(Boolean);
+      if (teamMembers.length < Number(event.startingPlayers)) {
+        throw new Error(`List at least ${event.startingPlayers} team members.`);
+      }
+      if (new Set(teamMembers.map((member) => member.toLowerCase())).size !== teamMembers.length) {
+        throw new Error('Team members must be listed only once.');
+      }
+    }
+    const requiredFields = [data.ign, data.playerId, data.currentRank, data.peakRank, data.availability];
+    if (requiredFields.some((value) => typeof value !== 'string' || !value.trim()) || !data.primaryRole) {
+      throw new Error('Complete all required player, rank, role, and availability fields.');
+    }
+    const roles = TRYOUT_GAME_CONFIG[event.game]?.roles || [];
+    if (!roles.includes(data.primaryRole) || (data.secondaryRole && !roles.includes(data.secondaryRole))) {
+      throw new Error('Choose a role listed for the selected game.');
+    }
+    if (event.game === 'Call of Duty: Mobile' && data.gameMode !== 'Multiplayer') {
+      throw new Error('CODM tryouts currently support Multiplayer only.');
+    }
+    if (data.evidenceDataUrl && (
+      typeof data.evidenceDataUrl !== 'string' ||
+      !data.evidenceDataUrl.startsWith('data:image/') ||
+      data.evidenceDataUrl.length > 1_500_000
+    )) {
+      throw new Error('Evidence must be an image no larger than 1 MB.');
+    }
     const tryouts = portalService.getTryouts();
+    const hasDuplicate = tryouts.some((tryout) =>
+      tryout.eventId === event.id &&
+      tryout.studentId === currentUser.studentId &&
+      isActiveApplicationStatus(tryout.status)
+    );
+    if (hasDuplicate) {
+      throw new Error('You already have an active application for this tryout.');
+    }
     const newTryout = {
       id: `try_${Date.now()}`,
-      applicantName: data.applicantName || currentUser.name,
-      ign: data.ign || currentUser.ign,
-      studentId: data.studentId || currentUser.studentId,
-      email: data.email || currentUser.email,
-      discord: data.discord || currentUser.discord || 'N/A',
-      game: data.game,
-      division: data.division || 'Division 1 (Varsity)',
+      userId: currentUser.id,
+      applicantName: currentUser.name,
+      ign: data.ign.trim(),
+      studentId: currentUser.studentId,
+      email: currentUser.email,
+      discord: currentUser.discord || 'N/A',
+      game: event.game,
+      eventId: event.id,
+      division: event.division,
       type: data.type || 'individual',
-      teamMembers: data.type === 'team' ? (data.teamMembers || '') : '',
-      rank: data.rank,
+      teamMembers: data.type === 'team' ? (data.teamMembers || '').trim() : '',
+      playerId: data.playerId.trim(),
+      rank: data.currentRank.trim(),
+      currentRank: data.currentRank.trim(),
+      peakRank: data.peakRank.trim(),
       primaryRole: data.primaryRole,
-      secondaryRole: data.secondaryRole || 'Flexible',
+      secondaryRole: data.secondaryRole || '',
+      gameMode: data.gameMode || '',
+      preferredCharacter: data.preferredCharacter || '',
       trackerUrl: data.trackerUrl || '',
+      availability: data.availability.trim(),
+      competitiveExperience: data.competitiveExperience?.trim() || '',
+      evidenceName: data.evidenceName || '',
+      evidenceDataUrl: data.evidenceDataUrl || '',
       notes: data.notes || '',
-      status: 'Pending',
+      status: 'Submitted',
       appliedDate: new Date().toISOString().split('T')[0],
       scores: null,
-      evaluatorNotes: ''
+      evaluationDetails: null,
+      evaluatorNotes: '',
     };
-    const updated = [newTryout, ...tryouts];
-    setStored(STORAGE_KEYS.TRYOUTS, updated);
+    setStored(STORAGE_KEYS.TRYOUTS, [newTryout, ...tryouts]);
 
     portalService.addActivityLog(
       currentUser.name,
       currentUser.role,
       'Tryout Application Submitted',
-      `${newTryout.applicantName} (${newTryout.ign}) submitted tryout for ${newTryout.game} (${newTryout.type}).`,
+      `${newTryout.applicantName} (${newTryout.ign}) submitted for ${event.title}.`,
       'tryouts'
     );
-
-    portalService.addNotification({
-      targetRole: 'game_manager',
-      title: 'New Tryout Application',
-      message: `${newTryout.applicantName} (${newTryout.ign}) applied for ${newTryout.game} - ${newTryout.division}.`,
-      type: 'tryouts',
-    });
-
+    portalService.getUsers()
+      .filter((user) =>
+        (user.role === 'game_manager' && hasGameScope(user, event.game)) ||
+        event.assignedEvaluatorIds?.includes(user.id)
+      )
+      .forEach((manager) => portalService.addNotification({
+        targetUserId: manager.id,
+        title: 'New Tryout Application',
+        message: `${newTryout.applicantName} applied for ${event.game} - ${event.division}.`,
+        type: 'tryouts',
+      }));
     return newTryout;
   },
 
-  updateTryoutStatus: (tryoutId, newStatus, evaluatorOfficer) => {
+  updateTryoutStatus: (tryoutId, newStatus, manager) => {
     const tryouts = portalService.getTryouts();
-    const target = tryouts.find(t => t.id === tryoutId);
-    if (!target) throw new Error('Tryout application not found');
-
-    const prevStatus = target.status;
+    const target = tryouts.find((tryout) => tryout.id === tryoutId);
+    if (!target) throw new Error('Tryout application not found.');
+    assertGameManager(manager, target.game);
+    const allowedStatuses = getNextTryoutStatuses(target.status);
+    if (!allowedStatuses.includes(newStatus)) {
+      throw new Error(`"${newStatus}" is not a valid next stage from "${target.status}".`);
+    }
+    if (['Selected', 'Reserve'].includes(newStatus)) {
+      throw new Error('Final roster selection must be published through the executive approval workflow.');
+    }
+    const previousStatus = target.status;
     target.status = newStatus;
+    target.statusHistory = [
+      ...(target.statusHistory || []),
+      { status: newStatus, changedBy: manager.name, changedAt: formatNowTimestamp() },
+    ];
     setStored(STORAGE_KEYS.TRYOUTS, tryouts);
-
     portalService.addActivityLog(
-      evaluatorOfficer?.name || 'Game Manager',
-      evaluatorOfficer?.role || 'game_manager',
+      manager.name,
+      manager.role,
       'Tryout Status Updated',
-      `Changed tryout status of ${target.applicantName} (${target.game}) from "${prevStatus}" to "${newStatus}".`,
+      `Changed ${target.applicantName} (${target.game}) from "${previousStatus}" to "${newStatus}".`,
       'tryouts'
     );
-
     portalService.addNotification({
+      targetUserId: target.userId || null,
       targetStudentId: target.studentId,
       title: `Tryout Status Updated: ${newStatus}`,
-      message: `Your ${target.game} (${target.division}) tryout status was updated to "${newStatus}" by ${evaluatorOfficer?.name || 'Game Manager'}.`,
+      message: newStatus === 'Scheduled'
+        ? `Your ${target.game} tryout is scheduled for ${getTryoutEvent(target.eventId)?.startsAt || 'a date to be confirmed'}.`
+        : `Your ${target.game} application status is now "${newStatus}".`,
       type: 'tryouts',
     });
-
     return target;
   },
 
-  evaluateTryout: (tryoutId, scores, evaluatorNotes, evaluatorOfficer) => {
+  evaluateTryout: (tryoutId, scores, evaluationDetails, evaluator) => {
     const tryouts = portalService.getTryouts();
-    const target = tryouts.find(t => t.id === tryoutId);
-    if (!target) throw new Error('Tryout application not found');
-
-    const avg = Number(
-      ((scores.mechanics + scores.communication + scores.gameSense + scores.coachability) / 4).toFixed(1)
-    );
-
-    target.scores = {
-      mechanics: scores.mechanics,
-      communication: scores.communication,
-      gameSense: scores.gameSense,
-      coachability: scores.coachability,
-      average: avg
-    };
-    target.evaluatorNotes = evaluatorNotes;
-
-    const prevStatus = target.status;
-    if (target.status === 'Pending') {
-      target.status = avg >= 8.0 ? 'Shortlisted' : 'Under Review';
+    const target = tryouts.find((tryout) => tryout.id === tryoutId);
+    if (!target) throw new Error('Tryout application not found.');
+    const event = getTryoutEvent(target.eventId);
+    if (!event) throw new Error('The tryout event for this application no longer exists.');
+    assertEvaluator(evaluator, event);
+    if (!['Under Evaluation', 'Shortlisted'].includes(target.status)) {
+      throw new Error('Move the applicant to Under Evaluation before entering a score.');
     }
-
+    const criteria = TRYOUT_GAME_CONFIG[target.game]?.criteria || [];
+    if (!scores || typeof scores !== 'object' || criteria.some((criterion) => {
+      const score = Number(scores[criterion.key]);
+      return !Number.isFinite(score) || score < 1 || score > 10;
+    })) {
+      throw new Error('Every evaluation criterion must have a score from 1 to 10.');
+    }
+    const weightedAverage = calculateWeightedScore(target.game, scores);
+    const evaluation = evaluationDetails && typeof evaluationDetails === 'object' ? evaluationDetails : {};
+    const details = {
+      remarks: String(evaluation.remarks || '').trim(),
+      strengths: String(evaluation.strengths || '').trim(),
+      weaknesses: String(evaluation.weaknesses || '').trim(),
+      recommendation: String(evaluation.recommendation || ''),
+      matchResults: String(evaluation.matchResults || '').trim(),
+    };
+    target.scores = { ...scores, weightedAverage, average: weightedAverage };
+    target.evaluationDetails = details;
+    target.evaluatorNotes = details.remarks;
+    if (details.matchResults) target.matchResults = details.matchResults;
+    target.evaluationHistory = [
+      ...(target.evaluationHistory || []),
+      {
+        evaluatorId: evaluator.id,
+        evaluatorName: evaluator.name,
+        evaluatedAt: formatNowTimestamp(),
+        scores: target.scores,
+        details,
+      },
+    ];
     setStored(STORAGE_KEYS.TRYOUTS, tryouts);
-
     portalService.addActivityLog(
-      evaluatorOfficer?.name || 'Game Manager',
-      evaluatorOfficer?.role || 'game_manager',
+      evaluator.name,
+      evaluator.role,
       'Scored Tryout Evaluation',
-      `Graded ${target.applicantName} for ${target.game} with Avg Score: ${avg}/10. Status: ${target.status}`,
+      `Evaluated ${target.applicantName} for ${target.game} with weighted score ${weightedAverage}/10.`,
       'tryouts'
     );
-
     portalService.addNotification({
+      targetUserId: target.userId || null,
       targetStudentId: target.studentId,
-      title: `Tryout Evaluated (${avg}/10)`,
-      message: `Your ${target.game} tryout was evaluated (${avg}/10)${prevStatus !== target.status ? ` and moved to "${target.status}"` : ''}.`,
+      title: 'Tryout Evaluation Updated',
+      message: `Your ${target.game} evaluation was recorded.`,
       type: 'tryouts',
     });
-
     return target;
+  },
+
+  recordTryoutAttendance: (tryoutId, attendance, manager) => {
+    const tryouts = portalService.getTryouts();
+    const target = tryouts.find((tryout) => tryout.id === tryoutId);
+    if (!target) throw new Error('Tryout application not found.');
+    assertGameManager(manager, target.game);
+    if (!['present', 'absent'].includes(attendance)) {
+      throw new Error('Attendance must be marked present or absent.');
+    }
+    target.attendance = attendance;
+    target.attendanceUpdatedBy = manager.name;
+    target.attendanceUpdatedAt = formatNowTimestamp();
+    setStored(STORAGE_KEYS.TRYOUTS, tryouts);
+    portalService.addActivityLog(
+      manager.name,
+      manager.role,
+      'Recorded Tryout Attendance',
+      `${target.applicantName} was marked ${attendance} for ${target.game}.`,
+      'tryouts'
+    );
+    return target;
+  },
+
+  saveTryoutMatchResult: (tryoutId, matchResults, manager) => {
+    const tryouts = portalService.getTryouts();
+    const target = tryouts.find((tryout) => tryout.id === tryoutId);
+    if (!target) throw new Error('Tryout application not found.');
+    assertGameManager(manager, target.game);
+    target.matchResults = String(matchResults || '').trim();
+    target.matchResultsUpdatedAt = formatNowTimestamp();
+    setStored(STORAGE_KEYS.TRYOUTS, tryouts);
+    portalService.addActivityLog(
+      manager.name,
+      manager.role,
+      'Recorded Tryout Match Result',
+      `Updated match result for ${target.applicantName} (${target.game}).`,
+      'tryouts'
+    );
+    return target;
+  },
+
+  assignTryoutBatch: (tryoutId, batchName, matchName, manager) => {
+    const tryouts = portalService.getTryouts();
+    const target = tryouts.find((tryout) => tryout.id === tryoutId);
+    if (!target) throw new Error('Tryout application not found.');
+    assertGameManager(manager, target.game);
+    target.batchName = String(batchName || '').trim();
+    target.matchName = String(matchName || '').trim();
+    target.queueUpdatedAt = formatNowTimestamp();
+    setStored(STORAGE_KEYS.TRYOUTS, tryouts);
+    portalService.addActivityLog(
+      manager.name,
+      manager.role,
+      'Organized Tryout Queue',
+      `${target.applicantName} assigned to ${target.batchName || 'no batch'} / ${target.matchName || 'no match'}.`,
+      'tryouts'
+    );
+    return target;
+  },
+
+  getRosterProposals: () => getStored(STORAGE_KEYS.ROSTER_PROPOSALS, []),
+
+  createRosterProposal: (data, manager) => {
+    if (!data || typeof data !== 'object') throw new Error('Roster details are required.');
+    const event = getTryoutEvent(data.eventId);
+    if (!event) throw new Error('Tryout event not found.');
+    assertGameManager(manager, event.game);
+    if (portalService.getRosterProposals().some((proposal) => proposal.eventId === event.id)) {
+      throw new Error('A roster proposal already exists for this event. Continue editing its draft instead.');
+    }
+    const roster = addRosterRevision({
+      id: `roster_${Date.now()}`,
+      eventId: event.id,
+      game: event.game,
+      division: event.division,
+      teamName: typeof data.teamName === 'string' && data.teamName.trim() ? data.teamName.trim() : `${event.game} Roster`,
+      starters: Array.isArray(data.starters) ? data.starters : [],
+      substitutes: Array.isArray(data.substitutes) ? data.substitutes : [],
+      captainApplicationId: data.captainApplicationId || '',
+      captainMemberName: data.captainMemberName || '',
+      synergyNotes: data.synergyNotes?.trim() || '',
+      status: 'Draft',
+      createdById: manager.id,
+      createdByName: manager.name,
+      createdAt: formatNowTimestamp(),
+      revisions: [],
+    }, manager);
+    const proposals = portalService.getRosterProposals();
+    setStored(STORAGE_KEYS.ROSTER_PROPOSALS, [roster, ...proposals]);
+    portalService.addActivityLog(manager.name, manager.role, 'Created Roster Draft', `${roster.teamName} for ${event.title}.`, 'tryouts');
+    return roster;
+  },
+
+  updateRosterDraft: (rosterId, changes, manager) => {
+    const updates = changes && typeof changes === 'object' ? changes : {};
+    const proposals = portalService.getRosterProposals();
+    const roster = proposals.find((item) => item.id === rosterId);
+    if (!roster) throw new Error('Roster proposal not found.');
+    const event = getTryoutEvent(roster.eventId);
+    if (!event) throw new Error('Tryout event not found.');
+    assertGameManager(manager, roster.game);
+    if (roster.status !== 'Draft') throw new Error('Only draft rosters can be edited.');
+    const updatedRoster = addRosterRevision({
+      ...roster,
+      teamName: typeof updates.teamName === 'string' && updates.teamName.trim() ? updates.teamName.trim() : roster.teamName,
+      starters: Array.isArray(updates.starters) ? updates.starters : roster.starters,
+      substitutes: Array.isArray(updates.substitutes) ? updates.substitutes : roster.substitutes,
+      captainApplicationId: updates.captainApplicationId ?? roster.captainApplicationId,
+      captainMemberName: updates.captainMemberName ?? roster.captainMemberName,
+      synergyNotes: typeof updates.synergyNotes === 'string' ? updates.synergyNotes.trim() : roster.synergyNotes,
+    }, manager);
+    const selectedEntries = [...updatedRoster.starters, ...updatedRoster.substitutes];
+    if (new Set(selectedEntries.map(getRosterSelectionKey)).size !== selectedEntries.length) {
+      throw new Error('A player cannot appear more than once in the same roster.');
+    }
+    const applications = portalService.getTryouts();
+    validateRosterApplicants(selectedEntries, event, applications);
+    const updated = proposals.map((item) => item.id === rosterId ? updatedRoster : item);
+    setStored(STORAGE_KEYS.ROSTER_PROPOSALS, updated);
+    portalService.addActivityLog(manager.name, manager.role, 'Updated Roster Draft', `${updatedRoster.teamName} was revised.`, 'tryouts');
+    return updatedRoster;
+  },
+
+  submitRosterProposal: (rosterId, manager) => {
+    const proposals = portalService.getRosterProposals();
+    const roster = proposals.find((item) => item.id === rosterId);
+    if (!roster) throw new Error('Roster proposal not found.');
+    const event = getTryoutEvent(roster.eventId);
+    assertGameManager(manager, roster.game);
+    if (!event || roster.status !== 'Draft') throw new Error('Only a draft roster can be submitted.');
+    validateRosterSelection(roster, event);
+    const applications = portalService.getTryouts();
+    validateRosterApplicants([...roster.starters, ...roster.substitutes], event, applications);
+    const submitted = addRosterRevision({ ...roster, status: 'Pending Approval' }, manager);
+    setStored(STORAGE_KEYS.ROSTER_PROPOSALS, proposals.map((item) => item.id === rosterId ? submitted : item));
+    portalService.addActivityLog(manager.name, manager.role, 'Submitted Roster for Approval', `${submitted.teamName} is pending executive approval.`, 'tryouts');
+    portalService.addNotification({
+      targetRole: 'executive',
+      title: 'Roster Approval Requested',
+      message: `${submitted.teamName} for ${submitted.game} is pending approval.`,
+      type: 'tryouts',
+    });
+    return submitted;
+  },
+
+  approveRosterProposal: (rosterId, executive) => {
+    if (!['admin', 'executive'].includes(executive?.role)) {
+      throw new Error('Only an Executive Officer or Administrator can approve rosters.');
+    }
+    return portalService.updateRosterProposalStatus(rosterId, 'Pending Approval', 'Approved', executive);
+  },
+
+  publishRosterProposal: (rosterId, executive) => {
+    if (!['admin', 'executive'].includes(executive?.role)) {
+      throw new Error('Only an Executive Officer or Administrator can publish rosters.');
+    }
+    const proposals = portalService.getRosterProposals();
+    const roster = proposals.find((item) => item.id === rosterId);
+    if (!roster || roster.status !== 'Approved') throw new Error('Only approved rosters can be published.');
+    const event = getTryoutEvent(roster.eventId);
+    if (!event) throw new Error('Tryout event not found.');
+    validateRosterSelection(roster, event);
+    const tryouts = portalService.getTryouts();
+    const selectedEntries = [...roster.starters, ...roster.substitutes];
+    validateRosterApplicants(selectedEntries, event, tryouts);
+    const starterIds = new Set(roster.starters.map((entry) => entry.applicationId));
+    const substituteIds = new Set(roster.substitutes.map((entry) => entry.applicationId));
+    const activeStatuses = ['Submitted', 'Under Review', 'Qualified', 'Scheduled', 'Under Evaluation', 'Shortlisted'];
+    const teamMemberResults = new Map();
+    tryouts
+      .filter((application) =>
+        application.eventId === event.id &&
+        application.type === 'team' &&
+        activeStatuses.includes(application.status)
+      )
+      .forEach((application) => {
+        String(application.teamMembers || '').split(',').map((name) => name.trim()).filter(Boolean).forEach((memberName) => {
+          const memberKey = `${application.id}:${memberName.toLowerCase()}`;
+          teamMemberResults.set(memberKey, { application, memberName, status: 'Not Selected' });
+        });
+      });
+    roster.starters.forEach((entry) => {
+      if (entry.memberName) {
+        const memberKey = `${entry.applicationId}:${String(entry.memberName).trim().toLowerCase()}`;
+        const result = teamMemberResults.get(memberKey);
+        if (result) teamMemberResults.set(memberKey, { ...result, entry, status: 'Selected' });
+      }
+    });
+    roster.substitutes.forEach((entry) => {
+      if (entry.memberName) {
+        const memberKey = `${entry.applicationId}:${String(entry.memberName).trim().toLowerCase()}`;
+        const result = teamMemberResults.get(memberKey);
+        if (result) teamMemberResults.set(memberKey, { ...result, entry, status: 'Reserve' });
+      }
+    });
+    tryouts.forEach((application) => {
+      if (application.eventId !== event.id || !activeStatuses.includes(application.status)) return;
+      const nextStatus = starterIds.has(application.id)
+        ? 'Selected'
+        : substituteIds.has(application.id)
+          ? 'Reserve'
+          : 'Not Selected';
+      application.status = nextStatus;
+      application.statusHistory = [
+        ...(application.statusHistory || []),
+        { status: nextStatus, changedBy: executive.name, changedAt: formatNowTimestamp() },
+      ];
+      portalService.addNotification({
+        targetUserId: application.userId || null,
+        targetStudentId: application.studentId,
+        title: `Tryout Result: ${nextStatus}`,
+        message: nextStatus === 'Selected'
+          ? `You were selected as a starter for ${roster.teamName}.`
+          : nextStatus === 'Reserve'
+            ? `You were selected as a substitute for ${roster.teamName}.`
+            : `You were not selected for ${roster.teamName}.`,
+        type: 'tryouts',
+      });
+    });
+    teamMemberResults.forEach(({ application, memberName, entry, status }) => {
+      const memberAccounts = portalService.getUsers().filter((user) =>
+        String(user.ign || '').trim().toLowerCase() === memberName.toLowerCase()
+      );
+      memberAccounts.forEach((member) => portalService.addNotification({
+        targetUserId: member.id,
+        title: `Tryout Result: ${status}`,
+        message: entry
+          ? `You were assigned ${entry.role} for ${roster.teamName}.`
+          : `You were not selected for ${roster.teamName}.`,
+        type: 'tryouts',
+      }));
+      if (memberAccounts.length === 0 && entry) {
+        portalService.addNotification({
+          targetStudentId: application.studentId,
+          title: `Team Roster Result: ${roster.teamName}`,
+          message: `${memberName} was assigned ${entry.role}.`,
+          type: 'tryouts',
+        });
+      }
+    });
+    setStored(STORAGE_KEYS.TRYOUTS, tryouts);
+    const published = addRosterRevision({ ...roster, status: 'Published' }, executive);
+    setStored(STORAGE_KEYS.ROSTER_PROPOSALS, proposals.map((item) => item.id === rosterId ? published : item));
+    portalService.addActivityLog(executive.name, executive.role, 'Published Competitive Roster', `${published.teamName} was published.`, 'tryouts');
+    return published;
+  },
+
+  lockRosterProposal: (rosterId, executive) => {
+    if (!['admin', 'executive'].includes(executive?.role)) {
+      throw new Error('Only an Executive Officer or Administrator can lock rosters.');
+    }
+    return portalService.updateRosterProposalStatus(rosterId, 'Published', 'Locked', executive);
+  },
+
+  updateRosterProposalStatus: (rosterId, expectedStatus, newStatus, executive) => {
+    if (!['admin', 'executive'].includes(executive?.role)) {
+      throw new Error('Only an Executive Officer or Administrator can update roster approvals.');
+    }
+    const proposals = portalService.getRosterProposals();
+    const roster = proposals.find((item) => item.id === rosterId);
+    if (!roster || roster.status !== expectedStatus) {
+      throw new Error(`Only a "${expectedStatus}" roster can move to "${newStatus}".`);
+    }
+    const updatedRoster = addRosterRevision({ ...roster, status: newStatus }, executive);
+    setStored(STORAGE_KEYS.ROSTER_PROPOSALS, proposals.map((item) => item.id === rosterId ? updatedRoster : item));
+    portalService.addActivityLog(executive.name, executive.role, `${newStatus} Competitive Roster`, `${updatedRoster.teamName} was ${newStatus.toLowerCase()}.`, 'tryouts');
+    return updatedRoster;
   },
 
   // --- ATTENDANCE & QR CODES ---

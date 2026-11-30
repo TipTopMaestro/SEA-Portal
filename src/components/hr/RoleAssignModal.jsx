@@ -41,8 +41,8 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (role === ROLES.GAME_MANAGER && assignedGames.length === 0) {
-      showToast('Select at least one assigned game for a Game Manager.', 'warning');
+    if ([ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) && assignedGames.length === 0) {
+      showToast('Select at least one assigned game for this role.', 'warning');
       return;
     }
     setSubmitting(true);
@@ -52,7 +52,7 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
         role,
         title,
         currentOfficer,
-        role === ROLES.GAME_MANAGER ? assignedGames : null
+        [ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) ? assignedGames : null
       );
       showToast(
         `Successfully updated ${updated.name}'s role to ${role.toUpperCase()}!`,
@@ -113,8 +113,14 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
               {
                 id: ROLES.GAME_MANAGER,
                 label: 'Game Manager',
-                desc: 'Manages game rosters, scores tryout applicants, generates scrimmage QR codes.',
+                desc: 'Manages assigned-game tryout events, evaluations, and roster drafts.',
                 color: 'border-blue-300 text-blue-900 bg-blue-50',
+              },
+              {
+                id: ROLES.EVALUATOR,
+                label: 'Assigned Evaluator',
+                desc: 'Scores only applicants and sessions assigned for selected games.',
+                color: 'border-cyan-300 text-cyan-900 bg-cyan-50',
               },
               {
                 id: ROLES.FINANCE_OFFICER,
@@ -162,7 +168,7 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
           </div>
         </div>
 
-        {role === ROLES.GAME_MANAGER && (
+        {[ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) && (
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1.5">
               Assigned Games Scope *

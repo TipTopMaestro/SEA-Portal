@@ -165,6 +165,12 @@ textarea {
   color: var(--color-slate-900);
 }
 
+input:not([type="checkbox"]):not([type="radio"]),
+select {
+  min-height: 2.5rem;
+  border-radius: .75rem;
+}
+
 input.border-rose-500,
 select.border-rose-500,
 textarea.border-rose-500 {
@@ -203,6 +209,11 @@ textarea.border-rose-500:focus-visible {
 button:disabled {
   cursor: not-allowed;
   filter: none;
+}
+
+.page-header-actions > button,
+.page-header-actions > a {
+  min-height: 2.5rem;
 }
 
 .stat-strip > * + * {

@@ -22,7 +22,9 @@ import {
   X,
   Smartphone,
   BarChart3,
-  Power
+  Power,
+  SlidersHorizontal,
+  ChevronDown
 } from 'lucide-react';
 
 const AttendancePage = () => {
@@ -49,6 +51,7 @@ const AttendancePage = () => {
   const [selectedScanEventId, setSelectedScanEventId] = useState('');
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState('all');
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
 
   const allowedTabs = canViewAllAttendance
@@ -138,6 +141,7 @@ const AttendancePage = () => {
       r.eventTitle.toLowerCase().includes(search.toLowerCase());
     return matchesEvent && matchesSearch;
   });
+  const activeFiltersCount = Number(Boolean(search.trim())) + Number(eventFilter !== 'all');
 
   return (
     <div className="space-y-6">
@@ -185,6 +189,7 @@ const AttendancePage = () => {
         </div>
       ) : (
         <StatStrip
+          singleRow
           stats={[
             { label: 'My Check-Ins', value: totalScans, unit: 'verified', icon: CheckCircle2 },
             { label: 'Available Activities', value: activeEventsCount, unit: 'active', icon: Clock },
@@ -194,8 +199,23 @@ const AttendancePage = () => {
       )}
 
       {/* Tab navigation */}
-      <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-3 gap-2">
-        <div className="flex flex-wrap gap-2">
+      <div
+        className={`border-b border-slate-200 pb-3 ${
+          canViewAllAttendance
+            ? 'flex flex-wrap items-center justify-between gap-2'
+            : 'min-w-0'
+        }`}
+      >
+        <div
+          role={canViewAllAttendance ? undefined : 'tablist'}
+          aria-label={canViewAllAttendance ? undefined : 'Attendance sections'}
+          tabIndex={canViewAllAttendance ? undefined : 0}
+          className={`${
+            canViewAllAttendance
+              ? 'flex flex-wrap gap-2'
+              : 'flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth touch-pan-x scrollbar-none'
+          }`}
+        >
           {canViewAllAttendance ? (
             <>
               {canScanAttendance && (
@@ -264,7 +284,9 @@ const AttendancePage = () => {
             <>
               <button
                 onClick={() => setActiveTab('my-qr')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                role="tab"
+                aria-selected={currentTab === 'my-qr'}
+                className={`flex shrink-0 snap-start items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
                   currentTab === 'my-qr'
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
@@ -275,7 +297,9 @@ const AttendancePage = () => {
               </button>
               <button
                 onClick={() => setActiveTab('events')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                role="tab"
+                aria-selected={currentTab === 'events'}
+                className={`flex shrink-0 snap-start items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
                   currentTab === 'events'
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
@@ -286,7 +310,9 @@ const AttendancePage = () => {
               </button>
               <button
                 onClick={() => setActiveTab('logs')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
+                role="tab"
+                aria-selected={currentTab === 'logs'}
+                className={`flex shrink-0 snap-start items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold uppercase font-display tracking-wider transition-all cursor-pointer ${
                   currentTab === 'logs'
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
@@ -522,8 +548,8 @@ const AttendancePage = () => {
       {/* Attendance log (everyone) */}
       {currentTab === 'logs' && (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/70">
-            <div>
+          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-50/70">
+            <div className="min-w-0">
               <h3 className="text-base font-bold text-slate-900 font-display flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-blue-600" />
                 <span>Real-Time Attendance Audit Log</span>
@@ -533,22 +559,84 @@ const AttendancePage = () => {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <div className="relative flex w-full justify-end lg:hidden">
+              <button
+                type="button"
+                aria-expanded={isMobileFiltersOpen}
+                aria-controls="attendance-mobile-filters"
+                onClick={() => setIsMobileFiltersOpen((isOpen) => !isOpen)}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600" />
+                Filters
+                {activeFiltersCount > 0 && (
+                  <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700">
+                    {activeFiltersCount}
+                  </span>
+                )}
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isMobileFiltersOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {isMobileFiltersOpen && (
+                <div
+                  id="attendance-mobile-filters"
+                  className="absolute right-0 top-full z-20 mt-2 grid w-full grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
+                >
+                  <div className="relative min-w-0">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search attendee, IGN, ID..."
+                      aria-label="Search attendance records"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                    />
+                  </div>
+                  <select
+                    value={eventFilter}
+                    onChange={(e) => setEventFilter(e.target.value)}
+                    aria-label="Filter attendance by event"
+                    className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                  >
+                    <option value="all">All Events</option>
+                    {events.map((event) => (
+                      <option key={event.id} value={event.id}>{event.title}</option>
+                    ))}
+                  </select>
+                  {activeFiltersCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('');
+                        setEventFilter('all');
+                      }}
+                      className="justify-self-end text-[11px] font-semibold text-blue-700 hover:underline"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="hidden min-w-0 items-center gap-2 lg:flex">
+              <div className="relative min-w-0 sm:flex-none">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search attendee, IGN, ID..."
-                  className="pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 w-44 sm:w-56"
+                  aria-label="Search attendance records"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 sm:w-52"
                 />
               </div>
 
               <select
                 value={eventFilter}
                 onChange={(e) => setEventFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+                aria-label="Filter attendance by event"
+                className="h-9 w-full min-w-0 truncate rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 sm:w-52"
               >
                 <option value="all">All Events</option>
                 {events.map((e) => (

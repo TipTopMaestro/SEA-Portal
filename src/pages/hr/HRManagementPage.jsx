@@ -290,6 +290,7 @@ const HRManagementPage = () => {
               <option value="admin">Administrators</option>
               <option value="executive">Executive Officers</option>
               <option value="game_manager">Game Managers</option>
+              <option value="evaluator">Assigned Evaluators</option>
               <option value="finance_officer">Finance Officers</option>
               <option value="member">General Members</option>
             </select>

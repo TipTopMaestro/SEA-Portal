@@ -33,6 +33,7 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
     { role: ROLES.ADMIN, label: 'Administrator', desc: 'Account approvals, edits, deactivation, roles' },
     { role: ROLES.EXECUTIVE, label: 'Executive Officer', desc: 'HR oversight, final sign-offs, org audits' },
     { role: ROLES.GAME_MANAGER, label: 'Game Manager', desc: 'Tryout scoring, attendance QR scan' },
+    { role: ROLES.EVALUATOR, label: 'Assigned Evaluator', desc: 'Evaluate applicants and sessions assigned to you' },
     { role: ROLES.FINANCE_OFFICER, label: 'Finance Officer', desc: 'Dues verification, inflows, disbursements' },
     { role: ROLES.MEMBER, label: 'Academy Member', desc: 'Student QR pass, dues status, apply' },
   ];

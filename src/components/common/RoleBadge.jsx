@@ -21,6 +21,12 @@ const RoleBadge = ({ role, size = 'sm', showIcon = true }) => {
       classes: 'bg-blue-50 text-blue-700 border-blue-200',
       iconColor: 'text-blue-600',
     },
+    evaluator: {
+      label: 'Assigned Evaluator',
+      icon: Gamepad2,
+      classes: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      iconColor: 'text-cyan-600',
+    },
     finance_officer: {
       label: 'Finance Officer',
       icon: Coins,

@@ -9,19 +9,19 @@ const StatusBadge = ({ status }) => {
   let Icon = Clock;
 
   // Dues & Account status
-  if (norm === 'paid' || norm === 'verified present' || norm === 'accepted' || norm === 'disbursed' || norm === 'approved' || norm === 'posted') {
+  if (norm === 'paid' || norm === 'verified present' || norm === 'accepted' || norm === 'selected' || norm === 'disbursed' || norm === 'approved' || norm === 'posted' || norm === 'published' || norm === 'locked' || norm === 'open') {
     classes = 'bg-emerald-50 text-emerald-700 border-emerald-200';
     Icon = CheckCircle2;
-  } else if (norm === 'pending' || norm === 'submitted' || norm === 'under review') {
+  } else if (norm === 'pending' || norm === 'submitted' || norm === 'under review' || norm === 'pending approval' || norm === 'draft') {
     classes = 'bg-amber-50 text-amber-700 border-amber-200';
     Icon = Clock;
-  } else if (norm === 'unpaid' || norm === 'rejected' || norm === 'cancelled' || norm === 'deactivated') {
+  } else if (norm === 'unpaid' || norm === 'rejected' || norm === 'not selected' || norm === 'cancelled' || norm === 'deactivated' || norm === 'closed') {
     classes = 'bg-rose-50 text-rose-700 border-rose-200';
     Icon = XCircle;
-  } else if (norm === 'shortlisted' || norm === 'finance_approved' || norm === 'scheduled') {
+  } else if (norm === 'shortlisted' || norm === 'qualified' || norm === 'under evaluation' || norm === 'finance_approved' || norm === 'scheduled') {
     classes = 'bg-blue-50 text-blue-700 border-blue-200';
     Icon = Sparkles;
-  } else if (norm === 'executive_signed') {
+  } else if (norm === 'executive_signed' || norm === 'reserve') {
     classes = 'bg-purple-50 text-purple-700 border-purple-200';
     Icon = AlertCircle;
   }
