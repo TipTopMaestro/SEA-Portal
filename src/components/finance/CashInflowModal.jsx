@@ -127,7 +127,7 @@ const CashInflowModal = ({ isOpen, onClose, onCreated, events = [], defaultEvent
           {errors.source && <p className="text-[11px] text-rose-600 mt-1">{errors.source}</p>}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
               Amount (PHP ₱) *
@@ -192,7 +192,7 @@ const CashInflowModal = ({ isOpen, onClose, onCreated, events = [], defaultEvent
           />
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

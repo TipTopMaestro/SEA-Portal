@@ -8,20 +8,20 @@ const StatusBadge = ({ status }) => {
   let classes = 'bg-slate-100 text-slate-700 border-slate-200';
   let Icon = Clock;
 
-  // Dues status
-  if (norm === 'paid' || norm === 'verified present' || norm === 'accepted' || norm === 'disbursed') {
+  // Dues & Account status
+  if (norm === 'paid' || norm === 'verified present' || norm === 'accepted' || norm === 'selected' || norm === 'disbursed' || norm === 'approved' || norm === 'posted' || norm === 'published' || norm === 'locked' || norm === 'open') {
     classes = 'bg-emerald-50 text-emerald-700 border-emerald-200';
     Icon = CheckCircle2;
-  } else if (norm === 'pending' || norm === 'submitted' || norm === 'under review') {
+  } else if (norm === 'pending' || norm === 'submitted' || norm === 'under review' || norm === 'pending approval' || norm === 'draft') {
     classes = 'bg-amber-50 text-amber-700 border-amber-200';
     Icon = Clock;
-  } else if (norm === 'unpaid' || norm === 'rejected' || norm === 'cancelled') {
+  } else if (norm === 'unpaid' || norm === 'rejected' || norm === 'not selected' || norm === 'cancelled' || norm === 'deactivated' || norm === 'closed') {
     classes = 'bg-rose-50 text-rose-700 border-rose-200';
     Icon = XCircle;
-  } else if (norm === 'shortlisted' || norm === 'finance_approved' || norm === 'scheduled') {
+  } else if (norm === 'shortlisted' || norm === 'qualified' || norm === 'under evaluation' || norm === 'finance_approved' || norm === 'scheduled') {
     classes = 'bg-blue-50 text-blue-700 border-blue-200';
     Icon = Sparkles;
-  } else if (norm === 'executive_signed') {
+  } else if (norm === 'executive_signed' || norm === 'reserve') {
     classes = 'bg-purple-50 text-purple-700 border-purple-200';
     Icon = AlertCircle;
   }
@@ -33,10 +33,10 @@ const StatusBadge = ({ status }) => {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize shadow-2xs ${classes}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize leading-tight shadow-2xs ${classes}`}
     >
-      <Icon className="w-3 h-3" />
-      <span>{label}</span>
+      <Icon className="h-3 w-3 shrink-0" />
+      <span className="min-w-0 break-words">{label}</span>
     </span>
   );
 };

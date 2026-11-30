@@ -3,34 +3,56 @@ import Modal from '../common/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
+import { INITIAL_GAMES } from '../../services/mockData';
 import { Check } from 'lucide-react';
 
 const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
-  const { user: currentOfficer, ROLES } = useAuth();
+  const { user: currentOfficer, ROLES, PERMISSIONS, can } = useAuth();
   const { showToast } = useNotification();
 
   const [role, setRole] = useState(targetUser?.role || 'member');
   const [title, setTitle] = useState(targetUser?.title || '');
+  const [assignedGames, setAssignedGames] = useState(
+    targetUser?.assignedGames || [targetUser?.primaryGame || 'Valorant']
+  );
   const [submitting, setSubmitting] = useState(false);
+
+  const canAssignAdmin = can(PERMISSIONS.ASSIGN_ANY_ROLE);
 
   React.useEffect(() => {
     if (targetUser) {
       setRole(targetUser.role);
       setTitle(targetUser.title || '');
+      setAssignedGames(
+        Array.isArray(targetUser.assignedGames) && targetUser.assignedGames.length > 0
+          ? targetUser.assignedGames
+          : [targetUser.primaryGame || 'Valorant']
+      );
     }
   }, [targetUser]);
 
   if (!targetUser) return null;
 
+  const toggleGame = (gameName) => {
+    setAssignedGames((prev) =>
+      prev.includes(gameName) ? prev.filter((g) => g !== gameName) : [...prev, gameName]
+    );
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    if ([ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) && assignedGames.length === 0) {
+      showToast('Select at least one assigned game for this role.', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
       const updated = portalService.updateUserRole(
         targetUser.id,
         role,
         title,
-        currentOfficer
+        currentOfficer,
+        [ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) ? assignedGames : null
       );
       showToast(
         `Successfully updated ${updated.name}'s role to ${role.toUpperCase()}!`,
@@ -77,16 +99,28 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
           <div className="grid grid-cols-1 gap-2">
             {[
               {
+                id: ROLES.ADMIN,
+                label: 'Administrator',
+                desc: 'System administration: account approvals, edits, deactivation, role assignments.',
+                color: 'border-rose-300 text-rose-900 bg-rose-50',
+              },
+              {
                 id: ROLES.EXECUTIVE,
                 label: 'Executive Officer',
-                desc: 'Unrestricted access: HR assignments, executive sign-offs, global audits.',
+                desc: 'Executive oversight: HR assignments, executive disbursement sign-offs, global audits.',
                 color: 'border-purple-300 text-purple-900 bg-purple-50',
               },
               {
                 id: ROLES.GAME_MANAGER,
                 label: 'Game Manager',
-                desc: 'Manages game rosters, scores tryout applicants, generates scrimmage QR codes.',
+                desc: 'Manages assigned-game tryout events, evaluations, and roster drafts.',
                 color: 'border-blue-300 text-blue-900 bg-blue-50',
+              },
+              {
+                id: ROLES.EVALUATOR,
+                label: 'Assigned Evaluator',
+                desc: 'Scores only applicants and sessions assigned for selected games.',
+                color: 'border-cyan-300 text-cyan-900 bg-cyan-50',
               },
               {
                 id: ROLES.FINANCE_OFFICER,
@@ -97,10 +131,12 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
               {
                 id: ROLES.MEMBER,
                 label: 'Academy Member',
-                desc: 'Standard student member: personal digital ID, scan attendance, apply for tryouts.',
+                desc: 'Standard student member: personal digital ID, attendance QR, apply for tryouts.',
                 color: 'border-slate-200 text-slate-700 bg-white',
               },
-            ].map((option) => (
+            ]
+              .filter((opt) => opt.id !== ROLES.ADMIN || canAssignAdmin)
+              .map((option) => (
               <label
                 key={option.id}
                 className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start justify-between ${
@@ -132,6 +168,37 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
           </div>
         </div>
 
+        {[ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) && (
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1.5">
+              Assigned Games Scope *
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {INITIAL_GAMES.map((g) => {
+                const checked = assignedGames.includes(g.name);
+                return (
+                  <label
+                    key={g.id}
+                    className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer ${
+                      checked
+                        ? 'bg-blue-50 border-blue-300 text-blue-900 font-semibold'
+                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleGame(g.name)}
+                      className="text-blue-600 rounded"
+                    />
+                    <span className="truncate">{g.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1.5">
             Official Organization Title
@@ -145,7 +212,7 @@ const RoleAssignModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
           />
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

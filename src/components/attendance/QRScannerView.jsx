@@ -1,40 +1,87 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
 import {
   Camera,
+  CameraOff,
   ScanLine,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  UserCheck
 } from 'lucide-react';
 
-// Only these roles handle attendance scanning
-const SCANNER_ROLES = ['executive', 'game_manager'];
+const SCANNER_ROLES = ['admin', 'executive', 'game_manager'];
 
-const QRScannerView = ({ activeEvents = [], onScanSuccess }) => {
+const QRScannerView = ({ activeEvents = [], selectedEventId: initialEventId, onScanSuccess }) => {
   const { user } = useAuth();
   const { showToast } = useNotification();
 
-  const [inputToken, setInputToken] = useState('');
-  const [isScanning, setIsScanning] = useState(true);
+  const firstActive = activeEvents.find((e) => !portalService.isEventExpired(e)) || activeEvents[0];
+  const [selectedEventId, setSelectedEventId] = useState(initialEventId || firstActive?.id || '');
+  const [inputCode, setInputCode] = useState('');
+  const [members, setMembers] = useState([]);
+  const [selectedDemoStudentId, setSelectedDemoStudentId] = useState('');
   const [lastCheckIn, setLastCheckIn] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Members (and finance officers) don't get the scanner
+  // Live Camera state
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraNote, setCameraNote] = useState('');
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const detectorTimerRef = useRef(null);
+
+  useEffect(() => {
+    setMembers(
+      portalService.getUsers().filter((u) => (u.accountStatus || 'approved') === 'approved')
+    );
+  }, []);
+
+  useEffect(() => {
+    if (initialEventId) {
+      setSelectedEventId(initialEventId);
+    } else if (!selectedEventId && firstActive) {
+      setSelectedEventId(firstActive.id);
+    }
+  }, [initialEventId, firstActive, selectedEventId]);
+
+  const stopCamera = () => {
+    if (detectorTimerRef.current) {
+      clearInterval(detectorTimerRef.current);
+      detectorTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => () => stopCamera(), []);
+
   if (!SCANNER_ROLES.includes(user?.role)) {
     return null;
   }
 
-  const handleProcessScan = (tokenToScan) => {
+  const selectedEvent = activeEvents.find((e) => e.id === selectedEventId);
+  const isSelectedExpired = selectedEvent ? portalService.isEventExpired(selectedEvent) : true;
+
+  const handleProcessScan = (qrPayload, scanMethod = 'Camera QR Scan') => {
     setErrorMsg('');
     try {
-      const result = portalService.recordAttendanceScan(tokenToScan, user);
+      const result = portalService.recordOfficerAttendanceScan(
+        selectedEventId,
+        qrPayload,
+        user,
+        scanMethod
+      );
       setLastCheckIn(result);
-      setIsScanning(false);
-      setTimeout(() => setIsScanning(true), 3000);
-      showToast(`Attendance verified for "${result.event.title}"!`, 'success');
-      setInputToken('');
+      showToast(
+        `Checked in ${result.student.name} (${result.student.studentId}) for "${result.event.title}"!`,
+        'success'
+      );
+      setInputCode('');
       if (onScanSuccess) onScanSuccess();
     } catch (err) {
       setErrorMsg(err.message);
@@ -42,113 +89,224 @@ const QRScannerView = ({ activeEvents = [], onScanSuccess }) => {
     }
   };
 
-  const handleSimulateCameraDetection = () => {
-    const active = activeEvents.find((e) => e.active) || activeEvents[0];
-    if (!active) {
-      showToast('No active scrimmage or event QR code found.', 'warning');
+  const startCamera = async () => {
+    setErrorMsg('');
+    setCameraNote('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraNote('Camera API is unavailable in this browser. Use Demo Quick-Scan or Manual Entry below.');
       return;
     }
-    handleProcessScan(active.qrToken);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 50);
+
+      if ('BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        detectorTimerRef.current = setInterval(async () => {
+          if (!videoRef.current || videoRef.current.readyState < 2) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes.length > 0 && codes[0].rawValue) {
+              stopCamera();
+              handleProcessScan(codes[0].rawValue, 'Camera QR Scan');
+            }
+          } catch {
+            // ignore transient frame error
+          }
+        }, 500);
+      } else {
+        setCameraNote(
+          'Live camera preview started. Automatic QR decoding requires BarcodeDetector; use Demo Quick-Scan or Manual Student ID below if not auto-detected.'
+        );
+      }
+    } catch {
+      setCameraNote('Camera permission denied or no camera found. Use Demo Quick-Scan or Manual Student ID fallback below.');
+      stopCamera();
+    }
+  };
+
+  const handleDemoQuickScan = () => {
+    const targetId = selectedDemoStudentId || members[0]?.studentId;
+    const student = members.find((m) => m.studentId === targetId);
+    if (!student) {
+      showToast('No approved student available to simulate scan.', 'warning');
+      return;
+    }
+    const payload = portalService.getStudentQRPayload(student);
+    handleProcessScan(payload, 'Simulated Optical QR Scan');
   };
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
-    if (!inputToken.trim()) {
-      showToast('Please enter or scan a valid QR token.', 'warning');
+    if (!inputCode.trim()) {
+      showToast('Please enter a Student ID or scanned QR payload.', 'warning');
       return;
     }
-    handleProcessScan(inputToken.trim());
+    handleProcessScan(inputCode.trim(), 'Manual Entry Fallback');
   };
 
   return (
-    <div className="max-w-md w-full mx-auto space-y-4">
-      {/* Mobile Scanner Viewfinder Container */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-lg relative overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+    <div className="max-w-lg w-full mx-auto space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-lg space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <Camera className="w-4 h-4 text-blue-600" />
             <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
-              Mobile QR Check-In Scanner
+              Officer Student QR Scanner
             </h3>
           </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-            Scanner Active
-          </span>
-        </div>
-
-        {/* Viewfinder Target Box */}
-        <div className="relative aspect-square w-full max-w-[280px] mx-auto rounded-2xl bg-slate-50 border-2 border-dashed border-blue-400 flex flex-col items-center justify-center overflow-hidden shadow-inner group">
-          {/* Target Corners */}
-          <div className="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-blue-600" />
-          <div className="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-blue-600" />
-          <div className="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-blue-600" />
-          <div className="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-blue-600" />
-
-          {/* Animated Laser Sweep Line */}
-          {isScanning && (
-            <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent shadow-md shadow-blue-400 animate-radar pointer-events-none" />
-          )}
-
-          {/* Central Camera Simulator Icon */}
-          <div className="p-4 rounded-full bg-white border border-slate-200 text-blue-600 mb-2 shadow-xs">
-            <ScanLine className="w-8 h-8 animate-pulse text-blue-600" />
-          </div>
-          <p className="text-xs text-slate-800 font-display font-bold">
-            Point Camera at Official QR
-          </p>
-          <span className="text-[10px] text-slate-500 font-mono mt-0.5">
-            Auto-detects session token
-          </span>
-        </div>
-
-        {/* One-Tap Instant Camera Simulation Action */}
-        <div className="mt-4 pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={handleSimulateCameraDetection}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white font-semibold font-display tracking-wider uppercase text-xs shadow-md shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          <span
+            className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${
+              isSelectedExpired
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            }`}
           >
-            <Camera className="w-4 h-4" />
-            <span>Simulate Optical QR Scan</span>
-          </button>
+            {isSelectedExpired ? 'Event Expired / Closed' : 'Event Active'}
+          </span>
         </div>
 
-        {/* Fallback Manual Token Input */}
-        <form onSubmit={handleManualSubmit} className="mt-3">
-          <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">
-            Or Enter Token Code Manually:
+        {/* Active Event Selector */}
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
+            Target Event Session *
+          </label>
+          <select
+            value={selectedEventId}
+            onChange={(e) => {
+              setSelectedEventId(e.target.value);
+              setErrorMsg('');
+            }}
+            className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+          >
+            {activeEvents.map((evt) => {
+              const expired = portalService.isEventExpired(evt);
+              return (
+                <option key={evt.id} value={evt.id}>
+                  {evt.title} ({evt.date}) — {expired ? 'EXPIRED/CLOSED' : 'ACTIVE'}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        {/* Camera Viewfinder */}
+        <div className="relative aspect-video w-full rounded-2xl bg-slate-900 border-2 border-dashed border-blue-400 flex flex-col items-center justify-center overflow-hidden">
+          {cameraActive ? (
+            <video ref={videoRef} muted playsInline className="w-full h-full object-cover" />
+          ) : (
+            <div className="text-center p-4">
+              <div className="p-3 rounded-full bg-white/10 text-blue-300 inline-flex mb-2">
+                <ScanLine className="w-7 h-7" />
+              </div>
+              <p className="text-xs text-white font-display font-bold">
+                Camera QR Viewfinder Ready
+              </p>
+              <span className="text-[10px] text-slate-300 font-mono">
+                Scan a student&apos;s unique QR pass or use fallback below
+              </span>
+            </div>
+          )}
+        </div>
+
+        {cameraNote && (
+          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+            {cameraNote}
+          </div>
+        )}
+
+        {/* Camera Controls */}
+        <div className="flex gap-2">
+          {!cameraActive ? (
+            <button
+              type="button"
+              onClick={startCamera}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white font-semibold font-display tracking-wider uppercase text-xs shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Camera className="w-4 h-4" />
+              <span>Start Camera Scan</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={stopCamera}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold font-display tracking-wider uppercase text-xs flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <CameraOff className="w-4 h-4" />
+              <span>Stop Camera</span>
+            </button>
+          )}
+        </div>
+
+        {/* Demo Quick-Scan Student QR */}
+        <div className="pt-3 border-t border-slate-100 space-y-2">
+          <label className="block text-[10px] font-mono text-slate-500 uppercase font-semibold">
+            Demo Simulation — Scan Student QR Pass:
+          </label>
+          <div className="flex gap-2">
+            <select
+              value={selectedDemoStudentId || members[0]?.studentId || ''}
+              onChange={(e) => setSelectedDemoStudentId(e.target.value)}
+              className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-800"
+            >
+              {members.map((m) => (
+                <option key={m.id} value={m.studentId}>
+                  {m.name} [{m.ign}] — {m.studentId}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleDemoQuickScan}
+              className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold font-display uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Scan Student</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Manual Fallback */}
+        <form onSubmit={handleManualSubmit} className="pt-2 border-t border-slate-100">
+          <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1 font-semibold">
+            Manual Fallback (Student ID or QR Payload):
           </label>
           <div className="flex gap-2">
             <input
               type="text"
-              value={inputToken}
-              onChange={(e) => setInputToken(e.target.value)}
-              placeholder="e.g. NEXUS-ATT-SCRIM-..."
+              value={inputCode}
+              onChange={(e) => setInputCode(e.target.value)}
+              placeholder="e.g. 2024-02341 or pasted QR JSON"
               className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold font-display uppercase tracking-wider transition-colors cursor-pointer border border-slate-200"
+              className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold font-display uppercase tracking-wider cursor-pointer border border-slate-200"
             >
-              Verify
+              Check In
             </button>
           </div>
         </form>
 
-        {/* Error Feedback */}
         {errorMsg && (
-          <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
       </div>
 
-      {/* Verified Success Confirmation Card */}
       {lastCheckIn && (
-        <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-4 text-emerald-900 shadow-xs animate-in fade-in zoom-in-95">
+        <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-4 text-emerald-900 shadow-xs">
           <div className="flex items-center gap-2.5 mb-2 pb-2 border-b border-emerald-200">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
             <div>
@@ -161,14 +319,12 @@ const QRScannerView = ({ activeEvents = [], onScanSuccess }) => {
             </div>
           </div>
           <div className="text-xs space-y-1">
-            <div className="font-bold text-slate-900 font-display">
-              {lastCheckIn.event.title}
-            </div>
-            <div className="text-[11px] text-slate-600">
-              Student: {lastCheckIn.record.studentName} ({lastCheckIn.record.ign})
+            <div className="font-bold text-slate-900 font-display">{lastCheckIn.event.title}</div>
+            <div className="text-[11px] text-slate-700">
+              Member: {lastCheckIn.record.studentName} ({lastCheckIn.record.studentId})
             </div>
             <div className="text-[10px] text-emerald-700 font-mono">
-              Method: {lastCheckIn.record.scanMethod}
+              Method: {lastCheckIn.record.scanMethod} • Recorded by {lastCheckIn.record.recordedBy}
             </div>
           </div>
         </div>

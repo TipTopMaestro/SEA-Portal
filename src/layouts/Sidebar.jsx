@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ROUTE_ROLES } from '../config/permissions';
 import RoleBadge from '../components/common/RoleBadge';
 import {
   LayoutDashboard,
@@ -8,7 +9,8 @@ import {
   Users,
   Swords,
   QrCode,
-  DollarSign
+  DollarSign,
+  History
 } from 'lucide-react';
 
 const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
@@ -17,45 +19,54 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
   const navItems = [
     {
       to: '/dashboard',
-      label: 'Dashboard & Analytics',
+      label: 'Dashboard',
       icon: LayoutDashboard,
       badge: 'Overview',
-      roles: [ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.FINANCE_OFFICER, ROLES.MEMBER],
+      roles: ROUTE_ROLES['/dashboard'],
     },
     {
       to: '/hr',
-      label: 'HR & RBAC Management',
+      label: 'Accounts & RBAC',
       icon: ShieldCheck,
       badge: 'Admin',
-      roles: [ROLES.EXECUTIVE],
+      roles: ROUTE_ROLES['/hr'],
     },
     {
       to: '/membership',
-      label: 'Registration & Dues',
+      label: 'Membership & Dues',
       icon: Users,
       badge: role === ROLES.MEMBER ? 'My Card' : 'Roster',
-      roles: [ROLES.EXECUTIVE, ROLES.FINANCE_OFFICER, ROLES.MEMBER],
+      roles: ROUTE_ROLES['/membership'],
     },
     {
       to: '/tryouts',
       label: 'Tryouts & Evaluation',
       icon: Swords,
       badge: role === ROLES.MEMBER ? 'Apply' : 'Queue',
-      roles: [ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.MEMBER],
+      roles: ROUTE_ROLES['/tryouts'],
     },
     {
       to: '/attendance',
       label: 'QR Attendance',
       icon: QrCode,
-      badge: role === ROLES.MEMBER ? 'Scan' : 'Host',
-      roles: [ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.MEMBER],
+      badge: role === ROLES.MEMBER ? 'My QR' : 'Scanner',
+      roles: ROUTE_ROLES['/attendance'],
     },
     {
       to: '/finance',
-      label: 'Finance & Approvals',
+      label: role === ROLES.GAME_MANAGER ? 'Game Expense Requests' : 'Finance & Ledger',
       icon: DollarSign,
-      badge: role === ROLES.FINANCE_OFFICER ? 'Disburse' : 'Sign-Off',
-      roles: [ROLES.EXECUTIVE, ROLES.FINANCE_OFFICER],
+      badge: role === ROLES.GAME_MANAGER
+        ? 'Request'
+        : role === ROLES.FINANCE_OFFICER ? 'Disburse' : 'Sign-Off',
+      roles: ROUTE_ROLES['/finance'],
+    },
+    {
+      to: '/audit',
+      label: 'Audit Logs',
+      icon: History,
+      badge: 'Trail',
+      roles: ROUTE_ROLES['/audit'],
     },
   ];
 
@@ -67,14 +78,14 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 lg:hidden"
+          className="fixed inset-x-0 top-16 bottom-0 bg-slate-900/40 backdrop-blur-xs z-30 lg:hidden"
           onClick={closeMobileSidebar}
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-16 bottom-0 left-0 z-30 w-64 bg-white border-r border-slate-200 transition-transform duration-300 ease-in-out lg:translate-x-0 flex flex-col justify-between shadow-xs ${
+        className={`app-sidebar fixed bottom-0 left-0 top-16 z-30 flex w-64 flex-col justify-between border-r border-slate-200 bg-white shadow-xs transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -111,7 +122,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
                       />
                       <span>{item.label}</span>
                     </div>
-                    {item.badge && (
+                    {/* {item.badge && (
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded font-mono uppercase ${
                           isActive
@@ -121,7 +132,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
                       >
                         {item.badge}
                       </span>
-                    )}
+                    )} */}
                   </>
                 )}
               </NavLink>

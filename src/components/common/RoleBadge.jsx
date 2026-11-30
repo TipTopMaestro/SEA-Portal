@@ -1,8 +1,14 @@
 import React from 'react';
-import { Shield, Gamepad2, Coins, User } from 'lucide-react';
+import { Shield, ShieldCheck, Gamepad2, Coins, User } from 'lucide-react';
 
 const RoleBadge = ({ role, size = 'sm', showIcon = true }) => {
   const configs = {
+    admin: {
+      label: 'Administrator',
+      icon: ShieldCheck,
+      classes: 'bg-rose-50 text-rose-700 border-rose-200',
+      iconColor: 'text-rose-600',
+    },
     executive: {
       label: 'Executive Officer',
       icon: Shield,
@@ -14,6 +20,12 @@ const RoleBadge = ({ role, size = 'sm', showIcon = true }) => {
       icon: Gamepad2,
       classes: 'bg-blue-50 text-blue-700 border-blue-200',
       iconColor: 'text-blue-600',
+    },
+    evaluator: {
+      label: 'Assigned Evaluator',
+      icon: Gamepad2,
+      classes: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      iconColor: 'text-cyan-600',
     },
     finance_officer: {
       label: 'Finance Officer',
@@ -33,7 +45,7 @@ const RoleBadge = ({ role, size = 'sm', showIcon = true }) => {
   const Icon = config.icon;
 
   const sizeClasses = {
-    xs: 'text-xs px-2 py-0.5 gap-1',
+    xs: 'text-[10px] px-2 py-0.5 gap-1',
     sm: 'text-xs px-2.5 py-1 gap-1.5',
     md: 'text-sm px-3 py-1.5 gap-2',
     lg: 'text-base px-4 py-2 gap-2.5 font-semibold',
@@ -41,10 +53,12 @@ const RoleBadge = ({ role, size = 'sm', showIcon = true }) => {
 
   return (
     <span
-      className={`inline-flex items-center font-display uppercase tracking-wider font-semibold rounded-md border shadow-xs ${config.classes} ${sizeClasses}`}
+      className={`inline-flex max-w-full items-center rounded-full border font-display font-semibold uppercase leading-tight tracking-wider shadow-xs ${config.classes} ${sizeClasses}`}
     >
-      {showIcon && <Icon className={`w-3.5 h-3.5 shrink-0 ${config.iconColor}`} />}
-      <span>{config.label}</span>
+      {showIcon && (
+        <Icon className={`${size === 'xs' ? 'h-3 w-3' : 'h-3.5 w-3.5'} shrink-0 ${config.iconColor}`} />
+      )}
+      <span className="min-w-0 break-words">{config.label}</span>
     </span>
   );
 };
