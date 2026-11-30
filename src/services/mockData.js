@@ -69,7 +69,7 @@ export const INITIAL_USERS = [
     joinedDate: '2023-08-20',
     avatar: seaLogo,
     discord: 'LedgerGabe#7712',
-    primaryGame: 'Mobile Legends: Bang Bang',
+    primaryGame: 'Mobile Legends',
   },
   {
     id: 'usr_mem_01',
@@ -101,7 +101,7 @@ export const INITIAL_USERS = [
     joinedDate: '2024-10-02',
     avatar: seaLogo,
     discord: 'Luminary#8841',
-    primaryGame: 'Mobile Legends: Bang Bang',
+    primaryGame: ':Mobile Legends',
   },
   {
     id: 'usr_mem_03',
@@ -126,7 +126,7 @@ export const INITIAL_USERS = [
     name: 'Mikhaela Joy Navarro',
     ign: 'Valkyrie',
     email: 'mikhaela.navarro@dnsc.edu.ph',
-    role: 'member',
+    role: 'evaluator',
     title: 'New Applicant',
     program: 'BS Information Systems',
     yearLevel: '1st Year',
@@ -136,12 +136,29 @@ export const INITIAL_USERS = [
     avatar: seaLogo,
     discord: 'Valkyrie#3102',
     primaryGame: 'Valorant',
+  },
+  {
+    id: 'usr_mem_04',
+    studentId: '2025-04118',
+    name: 'Felaura',
+    ign: 'Pickle',
+    email: 'felaura@dnsc.edu.ph',
+    role: 'member',
+    title: 'wala',
+    program: 'BS Information Technology',
+    yearLevel: '3rd Year',
+    duesStatus: 'unpaid',
+    accountStatus: 'approved',
+    joinedDate: '2026-11-28',
+    avatar: seaLogo,
+    discord: 'Valkyrie#3102',
+    primaryGame: 'Valorant',
   }
 ];
 
 export const INITIAL_GAMES = [
   { id: 'val', name: 'Valorant', genre: 'Tactical FPS', teamSize: 5, bannerColor: 'from-rose-600 to-red-900', ...TRYOUT_GAME_CONFIG.Valorant },
-  { id: 'mlbb', name: 'Mobile Legends: Bang Bang', genre: 'MOBA Mobile', teamSize: 5, bannerColor: 'from-amber-500 to-orange-800', ...TRYOUT_GAME_CONFIG['Mobile Legends: Bang Bang'] },
+  { id: 'mlbb', name: 'Mobile Legends', genre: 'MOBA Mobile', teamSize: 5, bannerColor: 'from-amber-500 to-orange-800', ...TRYOUT_GAME_CONFIG['Mobile Legends'] },
   { id: 'lol', name: 'League of Legends: PC', genre: 'MOBA PC', teamSize: 5, bannerColor: 'from-cyan-600 to-blue-900', ...TRYOUT_GAME_CONFIG['League of Legends: PC'] },
   { id: 'codm', name: 'Call of Duty: Mobile', genre: 'FPS Mobile', teamSize: 5, bannerColor: 'from-emerald-600 to-green-950', ...TRYOUT_GAME_CONFIG['Call of Duty: Mobile'] },
   { id: 'tekken', name: 'Tekken 8', genre: 'Fighting Game (FGC)', teamSize: 1, bannerColor: 'from-purple-600 to-indigo-950', ...TRYOUT_GAME_CONFIG['Tekken 8'] }
@@ -232,7 +249,7 @@ export const INITIAL_TRYOUTS = [
     studentId: '2023-01882',
     email: 'vince.lopez@dnsc.edu.ph',
     discord: 'EclipseCap#9921',
-    game: 'Mobile Legends: Bang Bang',
+    game: 'Mobile Legends',
     eventId: 'tryout_event_mlbb',
     division: 'Division 1 (Varsity)',
     type: 'team',

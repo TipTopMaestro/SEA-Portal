@@ -1,15 +1,23 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Modal from '../common/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
 import { Upload, Check, CheckCircle2 } from 'lucide-react';
 
-const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEventId = '' }) => {
+const DisbursementModal = ({
+  isOpen,
+  onClose,
+  onCreated,
+  events = [],
+  defaultEventId = '',
+  showSubmittedAmount = true,
+  allowEventCreation = true,
+}) => {
   const { user } = useAuth();
   const { showToast } = useNotification();
 
-  const [formData, setFormData] = useState({
+  const getInitialFormData = () => ({
     title: '',
     eventId: defaultEventId,
     eventName: events.find((event) => event.id === defaultEventId)?.title || '',
@@ -19,11 +27,20 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
     receiptName: 'Receipt_Voucher.pdf',
     receiptUrl: 'https://images.unsplash.com/photo-1554415707-9e4966779d71?w=400&auto=format&fit=crop&q=80',
   });
+  const [formData, setFormData] = useState(getInitialFormData);
 
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [uploadedPreview, setUploadedPreview] = useState(null);
   const [submittedRequest, setSubmittedRequest] = useState(null);
+  const receiptInputRef = useRef(null);
+
+  const resetForm = () => {
+    setFormData(getInitialFormData());
+    setErrors({});
+    setUploadedPreview(null);
+    if (receiptInputRef.current) receiptInputRef.current.value = '';
+  };
 
   const validate = () => {
     const errs = {};
@@ -69,14 +86,15 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
       const eventName = formData.eventName.trim();
       const event = eventName
         ? events.find((item) => item.title.toLowerCase() === eventName.toLowerCase())
-          || portalService.createFinanceEvent(eventName, user)
+          || (allowEventCreation ? portalService.createFinanceEvent(eventName, user) : null)
         : null;
       const request = portalService.createDisbursementRequest({
         ...formData,
         eventId: event?.id || null,
-        eventTitle: event?.title || 'General / Unassigned',
+        eventTitle: event?.title || eventName || 'General / Unassigned',
       }, user);
       onCreated();
+      resetForm();
       setSubmittedRequest(request);
     } catch (err) {
       showToast(err.message, 'error');
@@ -86,6 +104,7 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
   };
 
   const handleClose = () => {
+    resetForm();
     setSubmittedRequest(null);
     onClose();
   };
@@ -101,6 +120,7 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
           : 'Request funds for hardware, scrimmage lab supplies, transport, or tournament entry fees'
       }
       maxWidth="max-w-xl"
+      showCloseButton={!submittedRequest}
     >
       <form
         onSubmit={handleSubmit}
@@ -123,7 +143,11 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
           <datalist id="finance-disbursement-events">
             {events.map((event) => <option key={event.id} value={event.title} />)}
           </datalist>
-          <p className="text-[10px] text-slate-400 mt-1">A new ledger is created automatically when the name does not exist.</p>
+          <p className="text-[10px] text-slate-400 mt-1">
+            {allowEventCreation
+              ? 'A new ledger is created automatically when the name does not exist.'
+              : 'The event name is saved only with this request.'}
+          </p>
         </div>
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
@@ -204,6 +228,7 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
           </label>
           <div className="p-4 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 hover:border-blue-500 transition-colors flex flex-col items-center justify-center text-center cursor-pointer relative">
             <input
+              ref={receiptInputRef}
               type="file"
               accept="image/*,application/pdf"
               onChange={handleFileChange}
@@ -260,7 +285,9 @@ const DisbursementModal = ({ isOpen, onClose, onCreated, events = [], defaultEve
               {submittedRequest.title}
             </h4>
             <p className="mt-1 text-xs text-slate-500">
-              PHP {submittedRequest.amount.toLocaleString()} submitted for approval.
+              {showSubmittedAmount
+                ? `PHP ${submittedRequest.amount.toLocaleString()} submitted for approval.`
+                : 'Your request was submitted for Finance review.'}
             </p>
           </div>
           <button

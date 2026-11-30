@@ -167,7 +167,7 @@ const DashboardPage = () => {
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600 sm:text-base">
-              Tryout & Competitive Roster Overview
+              Overview
             </h2>
             <Link
               to="/tryouts"
@@ -692,9 +692,6 @@ const DashboardPage = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
             {/* Member Digital ID Card */}
             <div className="lg:col-span-1 space-y-2">
-              <span className="text-xs font-bold text-slate-500 uppercase font-display px-1">
-                Your Academy Varsity Pass
-              </span>
               <DigitalMemberCard user={user} />
             </div>
 

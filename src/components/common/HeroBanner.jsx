@@ -4,18 +4,20 @@ const HeroBanner = ({ eyebrow, title, highlight, subtitle, chips = [], children,
   <div className="glass-hero relative flex min-h-[190px] items-center overflow-hidden rounded-2xl p-5 sm:min-h-[220px] sm:rounded-3xl sm:p-8 lg:p-10">
     {/* Wave visual (pure SVG, no image needed) */}
     <svg
-      className="absolute right-0 bottom-0 w-[65%] max-w-[560px] opacity-90 pointer-events-none"
-      viewBox="0 0 600 260" fill="none" aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
+      viewBox="0 0 600 260" preserveAspectRatio="none" fill="none" aria-hidden="true"
     >
       <defs>
-        <linearGradient id="wv" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6aa2ff" stopOpacity=".15" />
-          <stop offset=".5" stopColor="#5fd0ff" stopOpacity=".55" />
-          <stop offset="1" stopColor="#a590ff" stopOpacity=".45" />
+        <linearGradient id="attendance-wave" x1="0" y1=".5" x2="1" y2=".5">
+          <stop offset="0" stopColor="#6aa2ff" stopOpacity="0" />
+          <stop offset=".2" stopColor="#6aa2ff" stopOpacity=".08" />
+          <stop offset=".5" stopColor="#5fd0ff" stopOpacity=".4" />
+          <stop offset=".78" stopColor="#5fd0ff" stopOpacity=".58" />
+          <stop offset="1" stopColor="#a590ff" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d="M0 200 C90 120 160 250 260 170 S430 60 600 130 V260 H0Z" fill="url(#wv)" />
-      <path d="M0 225 C100 160 190 260 290 195 S450 110 600 170 V260 H0Z" fill="url(#wv)" opacity=".6" />
+      <path d="M0 260 C82 218 144 126 230 148 C325 173 365 226 442 196 C516 167 558 184 600 260 Z" fill="url(#attendance-wave)" />
+      <path d="M0 260 C82 238 150 181 236 194 C327 207 369 246 448 216 C521 188 563 208 600 260 Z" fill="url(#attendance-wave)" opacity=".65" />
     </svg>
 
     {image && (

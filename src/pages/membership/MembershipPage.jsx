@@ -236,12 +236,6 @@ const MembershipPage = () => {
         {/* Digital ID Pass */}
         {!canViewRoster && (
           <div className="lg:col-span-1 space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 font-display">
-                Your Academy Varsity Pass
-              </h3>
-              <span className="text-[10px] text-blue-600 font-mono font-semibold">Live RFID / QR</span>
-            </div>
             <DigitalMemberCard user={currentUser} />
           </div>
         )}

@@ -20,6 +20,7 @@ import {
   TRYOUT_GAME_CONFIG,
   validateRosterSelection,
 } from './tryoutConfig';
+import { hasPermission, PERMISSIONS, ROLES } from '../config/permissions';
 
 // Storage keys
 const STORAGE_KEYS = {
@@ -1609,6 +1610,35 @@ export const portalService = {
 
   getFinanceInflows: () => getStored(STORAGE_KEYS.FINANCE_INFLOWS, INITIAL_FINANCE_INFLOWS),
   getDisbursements: () => getStored(STORAGE_KEYS.DISBURSEMENTS, INITIAL_DISBURSEMENTS),
+  getMyDisbursementSummaries: (requester) => {
+    if (requester?.role !== ROLES.GAME_MANAGER) {
+      throw new Error('You are not authorized to view Game Manager disbursement requests.');
+    }
+
+    return portalService.getDisbursements()
+      .filter((disbursement) => (
+        disbursement.requestedById
+          ? disbursement.requestedById === requester.id
+          : disbursement.requestedBy === requester.name
+      ))
+      .map(({
+        id,
+        title,
+        eventTitle,
+        category,
+        status,
+        requestDate,
+        amount,
+      }) => ({
+        id,
+        title,
+        eventTitle,
+        category,
+        status,
+        requestDate,
+        amount,
+      }));
+  },
   getFinancialLedger: () =>
     getStored(
       STORAGE_KEYS.FINANCIAL_LEDGER,
@@ -1682,6 +1712,10 @@ export const portalService = {
   },
 
   createDisbursementRequest: (requestData, requester) => {
+    if (!hasPermission(requester, PERMISSIONS.REQUEST_DISBURSEMENT)) {
+      throw new Error('You are not authorized to request disbursements.');
+    }
+
     const disbursements = portalService.getDisbursements();
     const newDisbursement = {
       id: `disb_${Date.now()}`,
@@ -1690,6 +1724,7 @@ export const portalService = {
       title: requestData.title,
       category: requestData.category,
       amount: Number(requestData.amount),
+      requestedById: requester.id || null,
       requestedBy: requester.name,
       requestDate: new Date().toISOString().split('T')[0],
       description: requestData.description,

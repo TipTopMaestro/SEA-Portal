@@ -233,10 +233,6 @@ const TryoutsPage = () => {
         )}
       />
 
-      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] leading-snug text-amber-800">
-        Prototype: tryout data stays in this browser; access restrictions are not server-enforced.
-      </p>
-
       {myNotifications.length > 0 && (
         <div className="space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-4">
           <div className="flex items-center justify-between gap-2">
@@ -476,15 +472,7 @@ const TryoutsPage = () => {
                         )}
                       </div>
 
-                      {canManageTryouts && ['Scheduled', 'Under Evaluation'].includes(applicant.status) && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2">
-                          <span className="text-[10px] font-semibold uppercase text-slate-500">Attendance: {applicant.attendance || 'unrecorded'}</span>
-                          <div className="flex gap-1.5">
-                            <button onClick={() => handleAttendance(applicant.id, 'present')} className="rounded bg-emerald-100 px-2 py-1 text-[10px] font-semibold text-emerald-800">Present</button>
-                            <button onClick={() => handleAttendance(applicant.id, 'absent')} className="rounded bg-rose-100 px-2 py-1 text-[10px] font-semibold text-rose-800">Absent</button>
-                          </div>
-                        </div>
-                      )}
+                      
 
                       {canManageTryouts && (
                         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[1fr_1fr_auto]">

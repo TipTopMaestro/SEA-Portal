@@ -19,7 +19,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
   const navItems = [
     {
       to: '/dashboard',
-      label: 'Dashboard & Analytics',
+      label: 'Dashboard',
       icon: LayoutDashboard,
       badge: 'Overview',
       roles: ROUTE_ROLES['/dashboard'],
@@ -54,9 +54,11 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
     },
     {
       to: '/finance',
-      label: 'Finance & Ledger',
+      label: role === ROLES.GAME_MANAGER ? 'Game Expense Requests' : 'Finance & Ledger',
       icon: DollarSign,
-      badge: role === ROLES.FINANCE_OFFICER ? 'Disburse' : 'Sign-Off',
+      badge: role === ROLES.GAME_MANAGER
+        ? 'Request'
+        : role === ROLES.FINANCE_OFFICER ? 'Disburse' : 'Sign-Off',
       roles: ROUTE_ROLES['/finance'],
     },
     {
