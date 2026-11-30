@@ -165,6 +165,12 @@ textarea {
   color: var(--color-slate-900);
 }
 
+input.border-rose-500,
+select.border-rose-500,
+textarea.border-rose-500 {
+  border-color: #fb7185;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--color-slate-400);
@@ -189,7 +195,7 @@ textarea.border-rose-500:focus-visible {
   box-shadow: 0 0 0 3px rgba(251, 113, 133, .2);
 }
 
-:is(button, a, input, select, textarea):focus-visible {
+:is(button, a):focus-visible {
   outline: 2px solid rgba(106, 162, 255, .75);
   outline-offset: 2px;
 }

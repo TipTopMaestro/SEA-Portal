@@ -56,7 +56,7 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-sm sm:text-lg text-slate-900 font-display tracking-wider">
-                <span className="text-black-600">SEA</span>Portal
+                <span className="text-blue-600">SEA</span>Portal
               </span>
               <span className="hidden md:inline-block text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold">
                 DNSC ESPORTS
