@@ -33,10 +33,10 @@ const StatusBadge = ({ status }) => {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize shadow-2xs ${classes}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize leading-tight shadow-2xs ${classes}`}
     >
-      <Icon className="w-3 h-3" />
-      <span>{label}</span>
+      <Icon className="h-3 w-3 shrink-0" />
+      <span className="min-w-0 break-words">{label}</span>
     </span>
   );
 };

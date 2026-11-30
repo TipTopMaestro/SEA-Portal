@@ -93,18 +93,18 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1.5">
             Application Mode *
           </label>
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+          <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <button
               type="button"
               onClick={() => setFormData((p) => ({ ...p, type: 'individual' }))}
-              className={`p-3 rounded-2xl border flex items-center gap-3 transition-all cursor-pointer ${
+              className={`flex min-w-0 items-start gap-3 rounded-2xl border p-3 transition-all cursor-pointer ${
                 formData.type === 'individual'
                   ? 'border-blue-500 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20'
                   : 'border-slate-200 bg-slate-50 text-slate-600'
               }`}
             >
               <User className="w-5 h-5 text-blue-600 shrink-0" />
-              <div className="text-left">
+              <div className="min-w-0 text-left">
                 <div className="text-xs font-bold font-display text-slate-900">
                   Individual Free Agent
                 </div>
@@ -117,14 +117,14 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
             <button
               type="button"
               onClick={() => setFormData((p) => ({ ...p, type: 'team' }))}
-              className={`p-3 rounded-2xl border flex items-center gap-3 transition-all cursor-pointer ${
+              className={`flex min-w-0 items-start gap-3 rounded-2xl border p-3 transition-all cursor-pointer ${
                 formData.type === 'team'
                   ? 'border-indigo-500 bg-indigo-50 text-indigo-900 ring-2 ring-indigo-500/20'
                   : 'border-slate-200 bg-slate-50 text-slate-600'
               }`}
             >
               <Users className="w-5 h-5 text-indigo-600 shrink-0" />
-              <div className="text-left">
+              <div className="min-w-0 text-left">
                 <div className="text-xs font-bold font-display text-slate-900">
                   Full Team / Premade Roster
                 </div>
@@ -137,7 +137,7 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
         </div>
 
         {/* Form Fields Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 font-display mb-1">
               {formData.type === 'individual' ? 'Candidate Full Name *' : 'Team Captain / Contact Name *'}
@@ -300,18 +300,18 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated }) => {
           />
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="w-full rounded-xl px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white font-semibold font-display tracking-wider uppercase text-xs shadow-md shadow-blue-500/20 transition-all flex items-center gap-2 cursor-pointer"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-blue-500/20 transition-all hover:from-blue-500 cursor-pointer sm:w-auto"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{submitting ? 'Submitting Application...' : 'Submit Tryout Form'}</span>

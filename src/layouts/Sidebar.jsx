@@ -83,7 +83,7 @@ const Sidebar = ({ isMobileOpen, closeMobileSidebar }) => {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-16 bottom-0 left-0 z-30 w-64 bg-white border-r border-slate-200 transition-transform duration-300 ease-in-out lg:translate-x-0 flex flex-col justify-between shadow-xs ${
+        className={`app-sidebar fixed bottom-0 left-0 top-16 z-30 flex w-64 flex-col justify-between border-r border-slate-200 bg-white shadow-xs transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

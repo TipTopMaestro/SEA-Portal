@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import RoleBadge from '../../components/common/RoleBadge';
+import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
+import Modal from '../../components/common/Modal';
 import { LogOut } from 'lucide-react';
 
 const ProfilePage = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [isLogoutConfirmationOpen, setIsLogoutConfirmationOpen] = useState(false);
 
   if (!user) return null;
 
@@ -29,14 +32,10 @@ const ProfilePage = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
-          My Profile
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-slate-500">
-          View your account and academy information.
-        </p>
-      </div>
+      <PageHeader
+        title="My Profile"
+        description="View your account and academy information."
+      />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center">
@@ -95,7 +94,7 @@ const ProfilePage = () => {
           </div>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => setIsLogoutConfirmationOpen(true)}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-rose-700 transition-colors hover:bg-rose-100"
           >
             <LogOut className="h-4 w-4" />
@@ -103,6 +102,32 @@ const ProfilePage = () => {
           </button>
         </div>
       </section>
+
+      <Modal
+        isOpen={isLogoutConfirmationOpen}
+        onClose={() => setIsLogoutConfirmationOpen(false)}
+        title="Sign Out?"
+        subtitle="Are you sure you want to end your session?"
+        maxWidth="max-w-sm"
+      >
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setIsLogoutConfirmationOpen(false)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-rose-500"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 };

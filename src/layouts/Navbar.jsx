@@ -38,7 +38,7 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
   ];
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/95 border-b border-slate-200 backdrop-blur-md px-2 sm:px-6 flex items-center justify-between gap-2 shadow-xs">
+    <header className="app-header sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-2 shadow-xs backdrop-blur-md sm:px-6">
       {/* Left: Mobile hamburger & Brand */}
       <div className="flex items-center gap-1.5 sm:gap-3">
         <button
@@ -89,7 +89,7 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
           {notifOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
-              <div className="absolute inset-x-2 top-full mt-2 sm:left-auto sm:right-0 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden">
+              <div className="ui-popover absolute inset-x-2 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:left-auto sm:right-0 sm:w-80">
                 <div className="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
                   <span className="text-xs font-bold text-slate-800 font-display uppercase tracking-wider">
                     Notifications ({unreadCount} unread)
@@ -159,7 +159,7 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
                 className="fixed inset-0 z-40"
                 onClick={() => setRoleMenuOpen(false)}
               />
-              <div className="absolute inset-x-2 top-full mt-2 sm:left-auto sm:right-0 sm:w-72 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-2 animate-in fade-in zoom-in-95">
+              <div className="ui-popover absolute inset-x-2 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl sm:left-auto sm:right-0 sm:w-72 animate-in fade-in zoom-in-95">
                 <div className="px-3 py-2 border-b border-slate-100">
                   <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider font-display">
                     Switch Active RBAC Role

@@ -8,7 +8,7 @@ import ApprovalTimeline from '../../components/finance/ApprovalTimeline';
 import FinancePDFModal from '../../components/finance/FinancePDFModal';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
-import RoleBadge from '../../components/common/RoleBadge';
+import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import ExportButton from '../../components/common/ExportButton';
 import EmptyState from '../../components/common/EmptyState';
@@ -167,21 +167,12 @@ const FinancePage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <RoleBadge role={role} size="xs" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
-            Finance Tracking & Multi-Level Approvals
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-            Track organization inflows, submit disbursement requests with receipt uploads, and manage multi-stage fiscal approvals.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+      <PageHeader
+        role={role}
+        title="Finance Tracking & Multi-Level Approvals"
+        description="Track organization inflows, submit disbursement requests with receipt uploads, and manage multi-stage fiscal approvals."
+        actions={
+        <>
           {canRecordInflow && (
             <button
               onClick={() => setIsInflowModalOpen(true)}
@@ -225,8 +216,9 @@ const FinancePage = () => {
               />
             </>
           )}
-        </div>
-      </div>
+        </>
+        }
+      />
 
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

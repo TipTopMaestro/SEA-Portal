@@ -2,11 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { portalService } from '../../services/portalService';
-import RoleBadge from '../../components/common/RoleBadge';
+import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
 import StatCard from '../../components/common/StatCard';
-import ExportButton from '../../components/common/ExportButton';
-import ReportsExportModal from '../../components/common/ReportsExportModal';
 import DigitalMemberCard from '../../components/membership/DigitalMemberCard';
 import { INITIAL_GAMES } from '../../services/mockData';
 import {
@@ -21,12 +19,11 @@ import {
   ArrowRight,
   ShieldCheck,
   Receipt,
-  FileSpreadsheet,
   UserCheck
 } from 'lucide-react';
 
 const DashboardPage = () => {
-  const { user, role, ROLES, PERMISSIONS, can, assignedGames } = useAuth();
+  const { user, role, ROLES, assignedGames } = useAuth();
   const [users, setUsers] = useState([]);
   const [tryouts, setTryouts] = useState([]);
   const [events, setEvents] = useState([]);
@@ -36,9 +33,6 @@ const DashboardPage = () => {
   const [ledger, setLedger] = useState([]);
   const [payments, setPayments] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
-  const [isReportsOpen, setIsReportsOpen] = useState(false);
-
-  const canExportOrgReports = can(PERMISSIONS.EXPORT_ORG_REPORTS);
 
   useEffect(() => {
     setUsers(portalService.getUsers());
@@ -98,68 +92,28 @@ const DashboardPage = () => {
     (t) => t.studentId === user?.studentId || t.email === user?.email
   );
 
-  const allowedReportScopes =
-    role === ROLES.ADMIN || role === ROLES.EXECUTIVE
-      ? ['finance', 'attendance', 'membership', 'tryouts']
-      : role === ROLES.FINANCE_OFFICER
-      ? ['finance', 'membership']
-      : role === ROLES.GAME_MANAGER
-      ? ['attendance', 'tryouts']
-      : [];
-
-  // Consolidated org report for CSV export
-  const consolidatedReport = [
-    { metric: 'Total Academy Members', value: totalMembers },
-    { metric: 'Dues Paid Count', value: paidDuesCount },
-    { metric: 'Dues Unpaid Count', value: unpaidDuesCount },
-    { metric: 'Net Treasury Balance (PHP)', value: netTreasury },
-    { metric: 'Total Inflows Recorded (PHP)', value: totalInflows },
-    { metric: 'Total Disbursed Expenses (PHP)', value: totalDisbursed },
-    { metric: 'Total Tryout Applicants', value: tryouts.length },
-    { metric: 'Signed Varsity Players', value: tryouts.filter(t => t.status === 'Accepted').length },
-    { metric: 'Verified Attendance Scans', value: records.length },
-    { metric: 'Active Scrimmage Sessions', value: activeEvents.length },
-    { metric: 'Events Hosted', value: events.length },
-  ];
-
   return (
     <div className="space-y-6">
-      {/* Top Welcome Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <RoleBadge role={role} size="xs" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight flex items-center gap-2">
-            <span>Welcome, {user?.ign ? `${user.ign}` : user?.name}</span>
-            <span className="text-blue-600 text-lg font-mono">⚡</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            {role === ROLES.ADMIN && 'System Administration View • Account Approvals, RBAC & Portal Governance'}
-            {role === ROLES.EXECUTIVE && 'Executive Command View • Overall Academy Growth & Fiscal Governance'}
-            {role === ROLES.GAME_MANAGER && 'Game Operations View • Scrimmage Coordination, Roster Scouting & Tryouts'}
-            {role === ROLES.FINANCE_OFFICER && 'Treasury & Audit View • Inflow Audits, Dues Verification & Disbursements'}
-            {role === ROLES.MEMBER && 'Varsity Candidate View • Digital ID Pass, Dues Status & Tryout Progress'}
-          </p>
-        </div>
-
-        {canExportOrgReports && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => setIsReportsOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider font-display bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-all cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
-              <span>PDF / Excel Reports</span>
-            </button>
-            <ExportButton
-              data={consolidatedReport}
-              filename="nexus_sea_analytics_kpi"
-              label="Export KPI Summary"
-            />
-          </div>
+      <PageHeader
+        role={role}
+        title={(
+          <>
+            Welcome, {user?.ign ? user.ign : user?.name}
+            <span className="ml-2 text-lg font-mono text-blue-600" aria-hidden="true">⚡</span>
+          </>
         )}
-      </div>
+        description={
+          role === ROLES.ADMIN
+            ? 'System administration · Account approvals, RBAC, and portal governance'
+            : role === ROLES.EXECUTIVE
+            ? 'Executive overview · Academy growth and fiscal governance'
+            : role === ROLES.GAME_MANAGER
+            ? 'Game operations · Scrimmage coordination, roster scouting, and tryouts'
+            : role === ROLES.FINANCE_OFFICER
+            ? 'Treasury overview · Inflow audits, dues verification, and disbursements'
+            : 'Varsity candidate overview · Digital ID, dues status, and tryout progress'
+        }
+      />
 
       {/* =========================================================================
           VIEW 0: ADMINISTRATOR DASHBOARD
@@ -789,18 +743,6 @@ const DashboardPage = () => {
         </div>
       )}
 
-      {canExportOrgReports && (
-        <ReportsExportModal
-          isOpen={isReportsOpen}
-          onClose={() => setIsReportsOpen(false)}
-          users={can(PERMISSIONS.VIEW_MEMBER_ROSTER) ? users : []}
-          events={events}
-          attendanceRecords={records}
-          ledger={ledger}
-          tryouts={role === ROLES.GAME_MANAGER ? gmTryouts : tryouts}
-          allowedScopes={allowedReportScopes}
-        />
-      )}
     </div>
   );
 };

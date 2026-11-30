@@ -5,8 +5,8 @@ const RingProgress = ({ percent = 0, label = 'Complete', caption }) => {
   const c = 2 * Math.PI * r;
   const offset = c - (Math.min(100, Math.max(0, percent)) / 100) * c;
   return (
-    <div className="glass rounded-3xl p-5 flex flex-col items-center justify-center">
-      <div className="relative w-36 h-36">
+    <div className="glass flex min-w-0 flex-col items-center justify-center rounded-2xl p-4 sm:p-5">
+      <div className="relative h-32 w-32 sm:h-36 sm:w-36">
         <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
           <defs>
             <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">

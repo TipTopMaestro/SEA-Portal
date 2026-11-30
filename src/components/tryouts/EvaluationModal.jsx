@@ -75,23 +75,23 @@ const EvaluationModal = ({ isOpen, onClose, tryout, onEvaluated }) => {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Candidate Summary Card */}
-        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-slate-900 font-display">
+        <div className="flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="break-words text-sm font-bold text-slate-900 font-display">
                 {tryout.applicantName}
               </span>
-              <span className="text-blue-600 font-mono text-xs font-semibold">[{tryout.ign}]</span>
+              <span className="break-words text-xs font-semibold text-blue-600 font-mono">[{tryout.ign}]</span>
             </div>
-            <div className="text-xs text-slate-500 mt-0.5">
-              {tryout.game} • <span className="text-slate-700 font-semibold">{tryout.division}</span>
+            <div className="mt-0.5 break-words text-xs text-slate-500">
+              {tryout.game} · <span className="font-semibold text-slate-700">{tryout.division}</span>
             </div>
-            <div className="text-[11px] text-slate-500 font-mono mt-1">
-              Rank: <strong className="text-amber-600">{tryout.rank}</strong> • Roles: {tryout.primaryRole} / {tryout.secondaryRole || 'Flex'}
+            <div className="mt-1 break-words text-[11px] text-slate-500 font-mono">
+              Rank: <strong className="text-amber-600">{tryout.rank}</strong> · Roles: {tryout.primaryRole} / {tryout.secondaryRole || 'Flex'}
             </div>
           </div>
 
-          <div className="text-right">
+          <div className="shrink-0 text-right">
             <span className="text-[10px] uppercase font-mono text-slate-400 block">
               Overall Score
             </span>
@@ -127,17 +127,17 @@ const EvaluationModal = ({ isOpen, onClose, tryout, onEvaluated }) => {
             { key: 'gameSense', label: 'Game Sense & Rotations', desc: 'Map awareness, utility usage, ability economy' },
             { key: 'coachability', label: 'Coachability & Mental Fortitude', desc: 'Receptiveness to feedback, composure in deficit' },
           ].map((item) => (
-            <div key={item.key} className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <div className="flex items-center justify-between mb-1.5">
-                <div>
-                  <span className="text-xs font-bold text-slate-800 font-display">
+            <div key={item.key} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <div className="mb-1.5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="break-words text-xs font-bold text-slate-800 font-display">
                     {item.label}
                   </span>
-                  <span className="text-[10px] text-slate-500 block">
+                <span className="block break-words text-[10px] text-slate-500">
                     {item.desc}
                   </span>
                 </div>
-                <span className="text-sm font-black text-blue-600 font-display font-mono">
+              <span className="shrink-0 text-sm font-black text-blue-600 font-display font-mono">
                   {scores[item.key]}/10
                 </span>
               </div>
@@ -186,18 +186,18 @@ const EvaluationModal = ({ isOpen, onClose, tryout, onEvaluated }) => {
           </select>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="w-full rounded-xl px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white font-semibold font-display tracking-wider uppercase text-xs shadow-md shadow-blue-500/20 transition-all flex items-center gap-2 cursor-pointer"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-blue-500/20 transition-all hover:from-blue-500 cursor-pointer sm:w-auto"
           >
             <Check className="w-4 h-4" />
             <span>{submitting ? 'Saving Evaluation...' : 'Record Evaluation'}</span>

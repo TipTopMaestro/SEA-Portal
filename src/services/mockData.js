@@ -56,7 +56,7 @@ export const INITIAL_USERS = [
   },
   {
     id: 'usr_fin_01',
-    studentId: '2023-00821',
+    studentId: '  ',
     name: 'HANNAH LEAH D. GUANTALAO',
     ign: 'unknown',
     email: 'hannah.leah@dnsc.edu.ph',

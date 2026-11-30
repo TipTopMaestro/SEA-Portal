@@ -5,7 +5,7 @@ import { useNotification } from '../../context/NotificationContext';
 import TryoutApplicationModal from '../../components/tryouts/TryoutApplicationModal';
 import EvaluationModal from '../../components/tryouts/EvaluationModal';
 import StatusBadge from '../../components/common/StatusBadge';
-import RoleBadge from '../../components/common/RoleBadge';
+import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import ExportButton from '../../components/common/ExportButton';
 import EmptyState from '../../components/common/EmptyState';
@@ -108,39 +108,31 @@ const TryoutsPage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <RoleBadge role={role} size="xs" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
-            Tryout Evaluation & Queueing Portal
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-            {role === ROLES.GAME_MANAGER
-              ? `Assigned Game Scope: ${assignedGames.join(', ') || 'None'}`
-              : role === ROLES.MEMBER
-              ? 'Submit your varsity tryout application and track your personal evaluation status.'
-              : 'Candidate recruitment pipeline across competitive varsity divisions.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {role === ROLES.MEMBER && (
-            <button
-              onClick={() => setIsApplyModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white text-xs font-semibold uppercase tracking-wider font-display shadow-md shadow-blue-500/20 transition-all cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Sign Up for Tryouts</span>
-            </button>
-          )}
-          {canExportTryouts && (
-            <ExportButton data={scopedTryouts} filename="tryouts_recruitment_queue" label="Export Queue" />
-          )}
-        </div>
-      </div>
+      <PageHeader
+        role={role}
+        title="Tryout Applications"
+        description={role === ROLES.GAME_MANAGER
+          ? `Assigned Game Scope: ${assignedGames.join(', ') || 'None'}`
+          : role === ROLES.MEMBER
+          ? 'Submit your varsity tryout application and track your personal evaluation status.'
+          : 'Candidate recruitment pipeline across competitive varsity divisions.'}
+        actions={
+          <>
+            {role === ROLES.MEMBER && (
+              <button
+                onClick={() => setIsApplyModalOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-blue-500/20 transition-all hover:from-blue-500 cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Sign Up for Tryouts</span>
+              </button>
+            )}
+            {canExportTryouts && (
+              <ExportButton data={scopedTryouts} filename="tryouts_recruitment_queue" label="Export Queue" />
+            )}
+          </>
+        }
+      />
 
       {/* In-App Notifications Banner for Applicant Status Changes */}
       {myNotifications.length > 0 && (
@@ -171,7 +163,7 @@ const TryoutsPage = () => {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Tryout Applicants"
           value={totalApplications}
@@ -250,22 +242,23 @@ const TryoutsPage = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative max-w-full">
+          <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
+            <div className="relative w-full sm:w-auto">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search candidate, role, rank..."
-                className="pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 w-44 sm:w-56"
+                aria-label="Search candidates"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56 sm:py-1.5"
               />
             </div>
 
             <select
               value={selectedDivision}
               onChange={(e) => setSelectedDivision(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+              className="w-full min-w-0 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-auto sm:py-1.5"
             >
               <option value="all">All Divisions</option>
               <option value="Division 1 (Varsity)">Division 1 (Varsity)</option>
@@ -275,7 +268,7 @@ const TryoutsPage = () => {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+              className="w-full min-w-0 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-auto sm:py-1.5"
             >
               <option value="all">All Stages</option>
               <option value="pending">Pending</option>
@@ -289,7 +282,7 @@ const TryoutsPage = () => {
         </div>
 
         {/* Dynamic Queue Cards Grid */}
-        <div className="p-4 sm:p-6 bg-slate-50/40">
+        <div className="bg-slate-50/40 p-3 sm:p-5">
           {filteredTryouts.length === 0 ? (
             <EmptyState
               icon={Swords}
@@ -299,37 +292,39 @@ const TryoutsPage = () => {
               onAction={() => setIsApplyModalOpen(true)}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredTryouts.map((applicant) => {
                 const hasScore = applicant.scores && applicant.scores.average;
                 return (
                   <div
                     key={applicant.id}
-                    className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between hover:border-blue-300 hover:shadow-md transition-all duration-300 group relative overflow-hidden"
+                    className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition-all duration-300 hover:border-blue-300 hover:shadow-md sm:p-5"
                   >
                     <div>
                       {/* Card Header */}
                       <div className="flex items-start justify-between gap-2 mb-3">
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <span className="text-[10px] font-mono uppercase tracking-wider text-blue-600 font-bold block">
                             {applicant.game}
                           </span>
-                          <h4 className="text-base font-bold text-slate-900 font-display truncate">
+                          <h4 className="break-words text-base font-bold text-slate-900 font-display">
                             {applicant.applicantName}
                           </h4>
-                          <span className="text-xs text-slate-500 font-mono">
+                          <span className="text-xs text-slate-500 font-mono break-words">
                             IGN: <strong className="text-slate-800">{applicant.ign}</strong>
                           </span>
                         </div>
-                        <StatusBadge status={applicant.status} />
+                        <div className="shrink-0">
+                          <StatusBadge status={applicant.status} />
+                        </div>
                       </div>
 
                       {/* Division & Type Badge */}
                       <div className="flex flex-wrap gap-1.5 mb-3">
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-display uppercase tracking-wider font-semibold border border-slate-200">
+                        <span className="break-words rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-700 font-display">
                           {applicant.division}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 uppercase font-mono font-semibold">
+                        <span className="break-words rounded border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-purple-700 font-mono">
                           {applicant.type}
                         </span>
                       </div>
@@ -338,20 +333,20 @@ const TryoutsPage = () => {
                       <div className="space-y-1 text-xs text-slate-700 mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                         <div className="flex flex-wrap justify-between gap-x-2">
                           <span className="text-slate-500">Peak Rank:</span>
-                          <span className="font-semibold text-amber-600 font-display">
+                          <span className="max-w-full break-words text-right font-semibold text-amber-600 font-display">
                             {applicant.rank}
                           </span>
                         </div>
                         <div className="flex flex-wrap justify-between gap-x-2">
                           <span className="text-slate-500">Primary:</span>
-                          <span className="font-medium text-slate-900 truncate max-w-[140px]">
+                          <span className="max-w-[65%] break-words text-right font-medium text-slate-900">
                             {applicant.primaryRole}
                           </span>
                         </div>
                         {applicant.secondaryRole && (
                           <div className="flex flex-wrap justify-between gap-x-2">
                             <span className="text-slate-500">Secondary:</span>
-                            <span className="font-medium text-slate-600 truncate max-w-[140px]">
+                            <span className="max-w-[65%] break-words text-right font-medium text-slate-600">
                               {applicant.secondaryRole}
                             </span>
                           </div>
@@ -359,7 +354,7 @@ const TryoutsPage = () => {
                         {applicant.type === 'team' && applicant.teamMembers && (
                           <div className="pt-1 mt-1 border-t border-slate-200 text-[11px] text-slate-600">
                             <span className="text-slate-500 block">Team Roster:</span>
-                            <span className="font-medium text-slate-800">{applicant.teamMembers}</span>
+                            <span className="break-words font-medium text-slate-800">{applicant.teamMembers}</span>
                           </div>
                         )}
                       </div>
@@ -367,11 +362,11 @@ const TryoutsPage = () => {
                       {/* Evaluator Score Display */}
                       {hasScore ? (
                         <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-200 mb-3 flex items-center justify-between text-xs">
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] uppercase font-mono text-blue-700 font-bold block">
                               Scout Rating
                             </span>
-                            <span className="text-xs text-slate-600 line-clamp-1">
+                            <span className="line-clamp-1 break-words text-xs text-slate-600">
                               {applicant.evaluatorNotes || 'Evaluated candidate'}
                             </span>
                           </div>
@@ -391,7 +386,7 @@ const TryoutsPage = () => {
                     </div>
 
                     {/* Action Bar */}
-                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                       {applicant.trackerUrl ? (
                         <a
                           href={applicant.trackerUrl}
@@ -407,11 +402,11 @@ const TryoutsPage = () => {
                       )}
 
                       {canManageTryouts ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                           <select
                             value={applicant.status}
                             onChange={(e) => handleQuickStatusChange(applicant.id, e.target.value)}
-                            className="bg-slate-50 border border-slate-300 text-slate-800 text-[11px] rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                            className="min-w-0 max-w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
                             title="Quick Status Update"
                           >
                             <option value="Pending">Pending</option>
