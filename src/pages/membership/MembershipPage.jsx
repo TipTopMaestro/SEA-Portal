@@ -534,7 +534,7 @@ const MembershipPage = () => {
       >
         <form onSubmit={handleStudentSubmitProof} className="space-y-4">
           <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
-            <span className="font-bold font-display uppercase block mb-1 text-white-950">
+            <span className="font-bold font-display uppercase block mb-1 text-blue-900">
               GCash Payment Details:
             </span>
             <div className="font-mono text-slate-700">
