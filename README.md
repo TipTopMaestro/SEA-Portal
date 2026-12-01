@@ -1,142 +1,127 @@
-# NexusSEA — DNSC Student Esports Academy Management Portal
+# NexusSEA — DNSC Student Esports Academy Portal
 
-[![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![React](https://img.shields.io/badge/React-19.x-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![React Router](https://img.shields.io/badge/React_Router-v7-CA4245?logo=react-router&logoColor=white)](https://reactrouter.com/)
-[![Axios](https://img.shields.io/badge/Axios-HTTP_Client-5A29E4?logo=axios&logoColor=white)](https://axios-http.com/)
+NexusSEA is a responsive portal prototype for student registration, membership dues, tryouts, attendance, finance workflows, and account administration.
 
-**NexusSEA** is a responsive single-page web application (SPA) architected and built for the **DNSC Student Esports Academy**. It replaces manual spreadsheets and scattered group chats with a centralized, cyber-athletic management platform designed for student sign-ups, dues tracking, competitive tryouts, QR attendance, and multi-stage fiscal governance.
+## Getting started
 
----
+Requirements: Node.js and npm.
 
-## 🎮 Key Features & Core Modules
-
-### 1. 🛡️ HR Management & Role-Based Access Control (RBAC)
-- **Clearance Assignment**: Executive officers can elevate or demote members and assign official academy titles (e.g., Head Game Manager, Director of Finance).
-- **View Restrictions**: Strict RBAC protection. Non-executive accounts receive clear read-only notices and cannot mutate permissions.
-- **Officer Audit Trail**: Real-time, searchable activity log tracking all officer promotions, disbursements, evaluations, and attendance sessions.
-- **RBAC Matrix Reference**: Visual capability reference card outlining clearances for all 4 roles.
-
-### 2. 🪪 Registration & Membership Dues
-- **Digital Academy Pass**: High-fidelity cyberpunk student varsity card featuring student details, IGN, degree program, and verified QR code.
-- **Membership Dues Status Tracker**: Track whether dues are `Paid`, `Pending Verification`, or `Unpaid` across all students.
-- **Student Payment Submission**: Direct GCash and treasury settlement verification workflow.
-- **Officer Verification**: Finance officers and executives can confirm GCash reference numbers and update statuses in real-time.
-
-### 3. ⚔️ Tryout Evaluation & Dynamic Queueing
-- **Free Agent & Team Applications**: Sign-up form supporting individual candidates and 5-man premade rosters across **Valorant, Mobile Legends: Bang Bang, League of Legends, Call of Duty: Mobile, and Tekken 8**.
-- **Scouting Queue**: Filterable by game title, competitive division (Varsity vs Academy), and status stages (`Pending`, `Under Review`, `Shortlisted`, `Scheduled`, `Accepted`, `Rejected`).
-- **Game Manager Evaluation Panel**: 4-metric scoring rubric (Mechanics, Comms, Game Sense, Coachability) with automatic average score calculation and evaluator commentary.
-
-### 4. 📱 QR-Code Attendance (Mobile-First)
-- **Mobile-Optimized Scanner**: Viewfinder with animated optical radar sweep, auto-detection simulation, and manual token fallback.
-- **Dynamic Time-Bound QR Generator**: Officers can launch live sessions for scrimmages, campus booths, assemblies, or tournaments with custom TTL countdowns and token rotation.
-- **Real-Time Verification**: Instant verification badges, scan timestamps, and duplicate check-in prevention.
-
-### 5. 💰 Finance Tracking & Multi-Stage Approvals
-- **Cash Inflows Ledger**: Log dues, academy jersey pre-orders, tournament prize shares, and corporate sponsorships.
-- **Disbursement Requests**: Submit expense vouchers with budget justification and receipt/quotation attachments.
-- **Multi-Level Approval Workflow**:
-  1. `Voucher Submitted` (Requester)
-  2. `Finance Verified` (Finance Officer audit)
-  3. `Executive Signed` (Executive President authorization)
-  4. `Funds Released` (Treasury payout)
-  - Full rejection flow with required audit justification.
-
-### 6. 📊 Role-Specific Dashboards & Analytics
-- **Executive View**: Macro KPIs, net treasury balance, pending executive sign-offs, and activity feeds.
-- **Game Manager View**: Recruitment funnel per game title, active rosters, and pending applicant evaluations.
-- **Finance Officer View**: Cash flow summaries, dues collection progress meter, and pending verification queues.
-- **General Member View**: Personal digital ID card, dues status alert, tryout application tracking, and scrimmage check-ins.
-- **Export Reports**: One-click CSV export available across rosters, queue, attendance logs, and financial vouchers.
-
----
-
-## 👥 Core User Roles & Demo Accounts
-
-Use the **Fast Role Switcher** in the top navigation bar or log in with the following demo credentials:
-
-| Role | Name | IGN | Student ID / Email | Clearances |
-| :--- | :--- | :--- | :--- | :--- |
-| **Executive Officer** | Marcus Reyes | `Vanguard` | `2022-00412` / `marcus.reyes@dnsc.edu.ph` | Full HR, executive sign-offs, global audits |
-| **Game Manager** | Samantha Cruz | `Aegis` | `2023-01189` / `samantha.cruz@dnsc.edu.ph` | Tryout scoring, scrimmage QR hosting |
-| **Finance Officer** | Gabriel Tan | `Ledger` | `2023-00821` / `gabriel.tan@dnsc.edu.ph` | Cash inflows, disbursement review, dues audits |
-| **Academy Member** | Kristoff Ramos | `Phoenix` | `2024-02341` / `kristoff.ramos@dnsc.edu.ph` | Digital ID, tryout application, mobile QR scan |
-
-*Demo Password*: Any password with 4+ characters (e.g. `password`).
-
----
-
-## 🏗️ Folder Structure
-
-```
-src/
-├── assets/             # Branding icons & media assets
-├── components/         # Reusable UI components
-│   ├── attendance/     # QRGeneratorModal, QRScannerView
-│   ├── common/         # RoleBadge, StatusBadge, StatCard, Modal, ExportButton, EmptyState
-│   ├── finance/        # CashInflowModal, DisbursementModal, ApprovalTimeline
-│   ├── hr/             # RoleAssignModal, OfficerActivityLog
-│   ├── membership/     # DigitalMemberCard, DuesUpdateModal
-│   └── tryouts/        # TryoutApplicationModal, EvaluationModal
-├── context/
-│   ├── AuthContext.jsx         # Global RBAC clearance & user state
-│   └── NotificationContext.jsx # Toast notification system
-├── layouts/
-│   ├── AppLayout.jsx           # Sidebar + Top Header + Main canvas
-│   ├── Navbar.jsx              # Brand header + Fast Role Switcher
-│   ├── ProtectedRoute.jsx      # Route guard with clearance validation
-│   └── Sidebar.jsx             # Role-aware responsive navigation drawer
-├── pages/
-│   ├── auth/           # LoginPage, RegisterPage
-│   ├── attendance/     # AttendancePage
-│   ├── dashboard/      # DashboardPage (Role-specific views)
-│   ├── finance/        # FinancePage
-│   ├── hr/             # HRManagementPage
-│   ├── membership/     # MembershipPage
-│   ├── tryouts/        # TryoutsPage
-│   ├── UnauthorizedPage.jsx # HTTP 403 Restricted clearance view
-│   └── NotFoundPage.jsx     # HTTP 404 Out of bounds view
-├── services/
-│   ├── api.js          # Axios client with JWT/Bearer interceptors for Django REST
-│   ├── mockData.js     # DNSC Esports Academy initial dataset
-│   └── portalService.js# Persistent data access & business logic
-├── App.jsx             # React Router routing configuration
-├── index.css           # Tailwind CSS v4 styling & dark esports aesthetics
-└── main.jsx            # Application root entry
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Install Dependencies
 ```bash
 npm install
-```
-
-### 2. Run Development Server
-```bash
 npm run dev
 ```
-Navigate to `http://localhost:5173`.
 
-### 3. Build for Production
+Open the local URL printed by Vite (normally `http://localhost:5173`).
+
+Other useful commands:
+
 ```bash
 npm run build
-```
-
-### 4. Run Code Linter
-```bash
 npm run lint
+node --test tests/*.test.js
 ```
 
----
+## Sign in and themes
 
-## 🔌 Python Django REST API Backend Integration
+- Choose **Quick Demo Access by Role** on the login page to enter a demo account.
+- The header role switcher can change roles to preview permission-specific views, including the Evaluator role.
+- Register with a student profile to create an account pending Administrator approval.
+- Use the sun/moon button in the signed-in header to switch between Dark and Light themes. The selection is saved in browser storage and stays selected after reload.
 
-NexusSEA is pre-configured to communicate with a Python Django REST API backend via `src/services/api.js`:
-- Set the base URL in `.env`: `VITE_API_BASE_URL=http://localhost:8000/api`
-- Automatic Bearer Token injection on every HTTP request.
-- Automatic graceful fallback to persistent client-side storage so the application runs immediately without requiring an active backend instance during testing or demonstration.
+## Roles and access
+
+| Role | Main access |
+| --- | --- |
+| **Administrator** | Manage accounts, approve registrations, assign roles, view audit logs, view membership and finance information, view/export attendance, and view tryouts, approve rosters, and export the tryout queue. Administrators do not manage tryout events or evaluate applicants. |
+| **Executive Officer** | View the membership roster, view all tryouts, approve and publish roster proposals, and export tryout data. Can access personal attendance views and use executive finance sign-off and request workflows. Does not have HR, account-role management, or audit access. |
+| **Game Manager** | Manage assigned-game tryout events and applicants, evaluate players, build roster proposals, host and scan attendance sessions, and submit/track their own expense requests. Finance access is request-only. |
+| **Evaluator** | View assigned tryout events and applicants and submit evaluations for assigned applicants. |
+| **Finance Officer** | Manage membership dues, record inflows, and verify, release, or reject disbursement requests. |
+| **Member** | View personal membership and dues information, submit payment proof, apply to tryouts, view personal attendance and QR pass, and see published rosters. |
+
+Available routes and actions are filtered by role. Game Managers and Evaluators are additionally limited by assigned game/event scope.
+
+## Using the modules
+
+### Dashboard and profile
+
+The dashboard shows role-specific summaries and links to the relevant work areas. Open **Profile** from the user avatar to review your account details.
+
+### Membership and dues
+
+The standard demo fee is **₱200 per semester**.
+
+**Members**
+
+1. Open **Membership & Dues** and check your dues status.
+2. Submit the payment reference and, for GCash, upload a JPG, PNG, or WebP receipt image up to 2 MB.
+3. Check back for an officer’s status update.
+
+**Finance Officers**
+
+1. Open the membership roster and find the member.
+2. Review their payment reference and attached receipt.
+3. Set the status to Paid, Pending, or Unpaid and save.
+
+Administrators and Executive Officers can view the membership roster, but dues verification is a Finance Officer workflow.
+
+### Tryouts and rosters
+
+**Members applying**
+
+1. Open **Tryouts & Evaluation** and choose an open event before its deadline.
+2. Fill in the required player details, including in-game name, player ID, current and peak rank, preferred role, and availability.
+3. Submit an individual or team application. Team applications must list at least the event’s starting roster size. Tekken 8 applications are individual only.
+4. Return to the page to follow application status. Internal evaluation scores and notes are not shown in the member view.
+
+**Game Managers**
+
+1. Create a tryout event for an assigned game. Set its schedule, application deadline, roster size, eligibility requirements, stages, and evaluators.
+2. Open applications when the event is ready, then manage the applicant stages and evaluation queue.
+3. Evaluate applicants using the game-specific scoring rubric.
+4. Build a roster from shortlisted players, assign roles and substitutes, and submit the proposal for approval.
+
+**Administrators and Executive Officers** can view all tryouts and review roster proposals, but cannot create or edit events, advance applicants, assign queues, or submit evaluations. Authorized approvers can approve proposals; approved rosters can then be published and locked.
+
+### Attendance
+
+**Members** can open **QR Attendance → My QR Pass** to display or download their personal QR code. Present it to an officer during an active attendance session, then use personal history to review check-ins.
+
+**Game Managers** can create sessions with a title, type, location, duration, and expected attendance. Session creation displays a success confirmation; it does not generate a separate session QR code. Use the scanner to check in members with their personal QR pass, or use the available manual/demo scanning option.
+
+Administrators can view and export attendance records. Other roles see only the attendance information allowed by their permissions.
+
+### Finance and expense requests
+
+Disbursements use the following workflow:
+
+**Submitted → Finance Verified → Executive Signed → Funds Released**
+
+- **Game Managers** can submit and track their own requests. They cannot view general treasury details, other users’ requests, receipts, or internal approval details. A request’s amount is available in its **View Details** modal.
+- **Finance Officers** record inflows, verify requests, release approved funds, and reject requests when appropriate.
+- **Executive Officers** can submit requests, review requests for executive sign-off, and reject requests.
+- **Administrators** have read-only finance access.
+
+### Accounts and audit
+
+Administrators can open **Accounts & RBAC** to review registrations, edit member profiles, assign roles and game scopes, and manage account status. The **Audit Logs** page is Administrator-only and supports searching and filtering activity.
+
+## Prototype limitations
+
+The current workflows use mock data and browser `localStorage`; data is specific to the browser and may be lost if its stored site data is cleared. Although an Axios client is present, the application’s current module workflows are not connected to a production backend.
+
+Role restrictions are implemented in the client-side interface and are **not a production security boundary**. Do not use this prototype to protect real confidential, financial, or personal data.
+
+## Project structure
+
+```text
+src/
+├── components/       # Shared UI and module-specific forms/components
+├── config/           # Roles, permissions, and route access
+├── context/          # Authentication, notifications, and theme state
+├── layouts/          # Navbar, sidebar, and protected application shell
+├── pages/            # Auth, dashboard, membership, tryouts, attendance, finance, HR, audit
+├── services/         # Mock data and localStorage-backed workflows
+├── App.jsx           # React Router routes
+└── theme.css         # Shared light/dark theme styles
+```
