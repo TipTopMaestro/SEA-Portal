@@ -2,10 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { portalService } from '../../services/portalService';
-import RoleBadge from '../../components/common/RoleBadge';
+import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
 import StatCard from '../../components/common/StatCard';
-import ExportButton from '../../components/common/ExportButton';
 import DigitalMemberCard from '../../components/membership/DigitalMemberCard';
 import { INITIAL_GAMES } from '../../services/mockData';
 import {
@@ -19,96 +18,288 @@ import {
   Clock,
   ArrowRight,
   ShieldCheck,
-  Receipt
+  Receipt,
+  UserCheck,
+  CalendarDays,
+  ClipboardCheck,
+  UserRoundCheck
 } from 'lucide-react';
 
+const isGameAssigned = (game, assignedGames) => assignedGames.some((assigned) => {
+  const gameName = String(game || '').toLowerCase();
+  const assignedName = String(assigned || '').toLowerCase();
+  return gameName === assignedName || gameName.includes(assignedName) || assignedName.includes(gameName);
+});
+
 const DashboardPage = () => {
-  const { user, role, ROLES } = useAuth();
+  const { user, role, ROLES, assignedGames } = useAuth();
   const [users, setUsers] = useState([]);
   const [tryouts, setTryouts] = useState([]);
+  const [tryoutEvents, setTryoutEvents] = useState([]);
+  const [rosterProposals, setRosterProposals] = useState([]);
   const [events, setEvents] = useState([]);
   const [records, setRecords] = useState([]);
   const [inflows, setInflows] = useState([]);
   const [disbursements, setDisbursements] = useState([]);
+  const [ledger, setLedger] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
 
   useEffect(() => {
     setUsers(portalService.getUsers());
     setTryouts(portalService.getTryouts());
+    setTryoutEvents(portalService.getTryoutEvents());
+    setRosterProposals(portalService.getRosterProposals());
     setEvents(portalService.getAttendanceEvents());
     setRecords(portalService.getAttendanceRecords());
     setInflows(portalService.getFinanceInflows());
     setDisbursements(portalService.getDisbursements());
+    setLedger(portalService.getFinancialLedger());
+    setPayments(portalService.getMembershipPayments());
     setActivityLogs(portalService.getActivityLogs());
   }, [role]);
 
-  // Calculations
+  // Derived Calculations from shared portalService data
   const totalMembers = users.length;
+  const approvedMembers = users.filter((u) => (u.accountStatus || 'approved') === 'approved');
+  const pendingApprovalUsers = users.filter((u) => (u.accountStatus || 'approved') === 'pending');
   const paidDuesCount = users.filter((u) => u.duesStatus === 'paid').length;
   const unpaidDuesCount = users.filter((u) => u.duesStatus === 'unpaid').length;
-  
-  const totalInflows = inflows.reduce((sum, item) => sum + Number(item.amount), 0);
-  const totalDisbursed = disbursements
-    .filter((d) => d.status === 'disbursed')
+  const pendingDuesCount = users.filter((u) => u.duesStatus === 'pending').length;
+
+  const totalInflows = ledger
+    .filter((e) => e.type === 'credit')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const totalDisbursed = ledger
+    .filter((e) => e.type === 'debit')
     .reduce((sum, item) => sum + Number(item.amount), 0);
   const netTreasury = totalInflows - totalDisbursed;
+
+  const duesCollectedAmount = inflows
+    .filter((i) => i.category === 'Membership Dues')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const expectedDuesTotal = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0) || totalMembers * 200;
 
   const pendingDisbursements = disbursements.filter(
     (d) => d.status === 'submitted' || d.status === 'finance_approved'
   );
 
-  const pendingTryouts = tryouts.filter(
-    (t) => t.status === 'Pending' || t.status === 'Under Review'
+  // Scope tryouts for Game Manager strictly to assignedGames
+  const gmTryouts = tryouts.filter((t) =>
+    isGameAssigned(t.game, assignedGames)
+  );
+  const gmGames = INITIAL_GAMES.filter((g) =>
+    isGameAssigned(g.name, assignedGames)
+  );
+  const gmPendingTryouts = gmTryouts.filter(
+    (t) => ['Submitted', 'Under Review', 'Qualified', 'Scheduled', 'Under Evaluation'].includes(t.status)
   );
 
-  const activeEvents = events.filter((e) => e.active);
+  const pendingTryouts = tryouts.filter(
+    (t) => ['Submitted', 'Under Review', 'Qualified', 'Scheduled', 'Under Evaluation'].includes(t.status)
+  );
 
-  // Consolidated org report for CSV export
-  const consolidatedReport = [
-    { metric: 'Total Academy Members', value: totalMembers },
-    { metric: 'Dues Paid Count', value: paidDuesCount },
-    { metric: 'Dues Unpaid Count', value: unpaidDuesCount },
-    { metric: 'Net Treasury Balance (PHP)', value: netTreasury },
-    { metric: 'Total Inflows Recorded (PHP)', value: totalInflows },
-    { metric: 'Total Disbursed Expenses (PHP)', value: totalDisbursed },
-    { metric: 'Total Tryout Applicants', value: tryouts.length },
-    { metric: 'Signed Varsity Players', value: tryouts.filter(t => t.status === 'Accepted').length },
-    { metric: 'Verified Attendance Scans', value: records.length },
-    { metric: 'Active Scrimmage Sessions', value: activeEvents.length },
-    { metric: 'Events Hosted', value: events.length },
-  ];
+  const evaluatorEvents = tryoutEvents.filter((event) =>
+    event.assignedEvaluatorIds?.includes(user?.id) &&
+    isGameAssigned(event.game, assignedGames)
+  );
+  const scopedDashboardTryouts = role === ROLES.ADMIN || role === ROLES.EXECUTIVE
+    ? tryouts
+    : role === ROLES.GAME_MANAGER
+      ? gmTryouts
+      : role === ROLES.EVALUATOR
+        ? tryouts.filter((tryout) => evaluatorEvents.some((event) => event.id === tryout.eventId))
+        : [];
+  const scopedDashboardEvents = role === ROLES.ADMIN || role === ROLES.EXECUTIVE
+    ? tryoutEvents
+    : role === ROLES.EVALUATOR
+      ? evaluatorEvents
+      : tryoutEvents.filter((event) => isGameAssigned(event.game, assignedGames));
+  const scopedRosterProposals = role === ROLES.ADMIN || role === ROLES.EXECUTIVE
+    ? rosterProposals
+    : role === ROLES.GAME_MANAGER
+      ? rosterProposals.filter((proposal) => isGameAssigned(proposal.game, assignedGames))
+      : [];
+  const upcomingTryoutCount = scopedDashboardEvents.filter((event) =>
+    event.status !== 'closed' && new Date(event.startsAt) >= new Date()
+  ).length;
+  const evaluatedPlayerCount = scopedDashboardTryouts.filter((tryout) => tryout.scores).length;
+  const shortlistedPlayerCount = scopedDashboardTryouts.filter((tryout) => tryout.status === 'Shortlisted').length;
+  const pendingRosterApprovalCount = scopedRosterProposals.filter((proposal) => proposal.status === 'Pending Approval').length;
+  const publishedRosterProposals = scopedRosterProposals.filter((proposal) => ['Published', 'Locked'].includes(proposal.status));
+  const selectedRosterSlotCount = publishedRosterProposals.reduce(
+    (count, proposal) => count + proposal.starters.length + proposal.substitutes.length,
+    0
+  );
+
+  const activeEvents = events.filter((e) => !portalService.isEventExpired(e));
+  const myAttendance = records.filter((r) => r.studentId === user?.studentId);
+  const myTryouts = tryouts.filter(
+    (t) => t.studentId === user?.studentId || t.email === user?.email
+  );
 
   return (
     <div className="space-y-6">
-      {/* Top Welcome Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 font-bold">
-              Module 6 • Role Intelligence & KPIs
-            </span>
-            <RoleBadge role={role} size="xs" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight flex items-center gap-2">
-            <span>Welcome, {user?.ign ? `${user.ign}` : user?.name}</span>
-            <span className="text-blue-600 text-lg font-mono">⚡</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            {role === ROLES.EXECUTIVE && 'Executive Command View • Overall Academy Growth & Fiscal Governance'}
-            {role === ROLES.GAME_MANAGER && 'Game Operations View • Scrimmage Coordination, Roster Scouting & Tryouts'}
-            {role === ROLES.FINANCE_OFFICER && 'Treasury & Audit View • Inflow Audits, Dues Verification & Disbursements'}
-            {role === ROLES.MEMBER && 'Varsity Candidate View • Digital ID Pass, Dues Status & Tryout Progress'}
-          </p>
-        </div>
+      <PageHeader
+        role={role}
+        title={(
+          <>
+            Welcome, {user?.ign ? user.ign : user?.name}
+            <span className="ml-2 text-lg font-mono text-blue-600" aria-hidden="true">⚡</span>
+          </>
+        )}
+        description={
+          role === ROLES.ADMIN
+            ? 'System administration · Account approvals, RBAC, and portal governance'
+            : role === ROLES.EXECUTIVE
+            ? 'Executive overview · Academy growth and fiscal governance'
+            : role === ROLES.GAME_MANAGER
+            ? 'Game operations · Scrimmage coordination, roster scouting, and tryouts'
+            : role === ROLES.EVALUATOR
+            ? 'Assigned tryout evaluation sessions and applicant reviews'
+            : role === ROLES.FINANCE_OFFICER
+            ? 'Treasury overview · Inflow audits, dues verification, and disbursements'
+            : 'Varsity candidate overview · Digital ID, dues status, and tryout progress'
+        }
+      />
 
-        <div className="flex items-center gap-2.5">
-          <ExportButton
-            data={consolidatedReport}
-            filename="nexus_sea_analytics_kpi"
-            label="Export KPI Summary"
-          />
+      {[ROLES.ADMIN, ROLES.EXECUTIVE, ROLES.GAME_MANAGER, ROLES.EVALUATOR].includes(role) && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600 sm:text-base">
+              Overview
+            </h2>
+            <Link
+              to="/tryouts"
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700 sm:text-sm"
+            >
+              Open tryout workspace →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard title="Total Applicants" value={scopedDashboardTryouts.length} subtitle="In authorized scope" icon={Swords} color="blue" />
+            <StatCard title="Pending Applications" value={scopedDashboardTryouts.filter((tryout) => ['Submitted', 'Under Review', 'Qualified', 'Scheduled', 'Under Evaluation'].includes(tryout.status)).length} subtitle="Open workflow stages" icon={AlertCircle} color="amber" />
+            <StatCard title="Upcoming Tryouts" value={upcomingTryoutCount} subtitle="Scheduled events" icon={CalendarDays} color="purple" />
+            <StatCard title="Evaluated Players" value={evaluatedPlayerCount} subtitle="Scores recorded" icon={ClipboardCheck} color="cyan" />
+            <StatCard title="Shortlisted" value={shortlistedPlayerCount} subtitle="Awaiting roster decisions" icon={Trophy} color="purple" />
+            <StatCard title="Roster Slots" value={selectedRosterSlotCount} subtitle="Starters and substitutes" icon={UserRoundCheck} color="emerald" />
+            <StatCard title="Pending Approvals" value={pendingRosterApprovalCount} subtitle="Executive action required" icon={ShieldCheck} color="amber" />
+            <StatCard title="Published Rosters" value={publishedRosterProposals.length} subtitle="Published or locked" icon={Users} color="blue" />
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================================
+          VIEW 0: ADMINISTRATOR DASHBOARD
+          ========================================================================= */}
+      {role === ROLES.ADMIN && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <StatCard
+              compact
+              title="Registered Accounts"
+              value={totalMembers}
+              subtitle={`${approvedMembers.length} active • ${pendingApprovalUsers.length} pending`}
+              icon={Users}
+              color="blue"
+            />
+            <StatCard
+              compact
+              title="Pending Approvals"
+              value={pendingApprovalUsers.length}
+              subtitle="Awaiting admin review"
+              icon={UserCheck}
+              color="amber"
+            />
+            <StatCard
+              compact
+              title="Check-Ins"
+              value={records.length}
+              subtitle={`${activeEvents.length} active events`}
+              icon={QrCode}
+              color="purple"
+            />
+            <StatCard
+              compact
+              title="Treasury Balance"
+              value={`₱${netTreasury.toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
+              subtitle={`${tryouts.length} tryout applicants`}
+              icon={Coins}
+              color="emerald"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Pending Account Approvals Queue */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs sm:p-5">
+              <div className="mb-4 flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-rose-600" />
+                  <h3 className="text-xs font-bold leading-tight text-slate-900 font-display uppercase tracking-wide sm:text-sm">
+                    Pending Account Approvals
+                  </h3>
+                </div>
+                <Link to="/hr" className="whitespace-nowrap text-[11px] text-blue-600 hover:text-blue-700 font-mono font-medium sm:text-xs">
+                  Manage Accounts →
+                </Link>
+              </div>
+              {pendingApprovalUsers.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-400">
+                  All student registrations have been processed.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {pendingApprovalUsers.map((u) => (
+                    <div key={u.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-slate-900 font-display">
+                          {u.name} <span className="text-blue-600">[{u.ign}]</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          {u.studentId} • {u.program}
+                        </div>
+                      </div>
+                      <Link
+                        to="/hr"
+                        className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display"
+                      >
+                        Review
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Recent System Audit Logs */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs sm:p-5">
+              <div className="mb-4 flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-blue-600" />
+                  <h3 className="text-xs font-bold leading-tight text-slate-900 font-display uppercase tracking-wide sm:text-sm">
+                    Recent Audit Trail
+                  </h3>
+                </div>
+                <Link to="/audit" className="whitespace-nowrap text-[11px] text-blue-600 hover:text-blue-700 font-mono font-medium sm:text-xs">
+                  Full Audit Log →
+                </Link>
+              </div>
+              <div className="space-y-3">
+                {activityLogs.slice(0, 4).map((log) => (
+                  <div key={log.id} className="text-xs border-l-2 border-blue-600 pl-3 py-0.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="font-bold text-slate-900">{log.officerName}</span>
+                      <span className="font-mono text-slate-400">{log.timestamp}</span>
+                    </div>
+                    <div className="text-blue-700 font-semibold">{log.action}</div>
+                    <p className="text-[11px] text-slate-500 truncate">{log.details}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* =========================================================================
           VIEW 1: EXECUTIVE OFFICER DASHBOARD
@@ -116,7 +307,7 @@ const DashboardPage = () => {
       {role === ROLES.EXECUTIVE && (
         <div className="space-y-6">
           {/* Executive Top KPIs */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCard
               title="Academy Enrolled Roster"
               value={totalMembers}
@@ -134,7 +325,7 @@ const DashboardPage = () => {
             <StatCard
               title="Recruitment Pipeline"
               value={tryouts.length}
-              subtitle={`${tryouts.filter(t => t.status === 'Accepted').length} signed varsity`}
+              subtitle={`${tryouts.filter(t => t.status === 'Selected').length} selected varsity`}
               icon={Swords}
               color="purple"
             />
@@ -148,20 +339,7 @@ const DashboardPage = () => {
           </div>
 
           {/* Quick Actions Shortcuts */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Link
-              to="/hr"
-              className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-purple-300 hover:shadow-xs transition-all flex items-center justify-between group"
-            >
-              <div>
-                <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold">Manage</span>
-                <div className="text-xs font-bold text-slate-900 font-display group-hover:text-purple-700">
-                  Officer Roles
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-purple-600 group-hover:translate-x-1 transition-transform" />
-            </Link>
-
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Link
               to="/finance"
               className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 hover:shadow-xs transition-all flex items-center justify-between group"
@@ -195,7 +373,7 @@ const DashboardPage = () => {
               <div>
                 <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold">Launch</span>
                 <div className="text-xs font-bold text-slate-900 font-display group-hover:text-amber-700">
-                  Scrimmage QR
+                  Attendance Sessions
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 group-hover:translate-x-1 transition-transform" />
@@ -251,16 +429,13 @@ const DashboardPage = () => {
 
             {/* Live Officer Activity Trail */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-blue-600" />
                   <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider">
                     Recent Command Activity
                   </h3>
                 </div>
-                <Link to="/hr" className="text-xs text-blue-600 hover:text-blue-700 font-mono font-medium">
-                  Full Audit Log →
-                </Link>
               </div>
 
               <div className="space-y-3">
@@ -285,25 +460,25 @@ const DashboardPage = () => {
           ========================================================================= */}
       {role === ROLES.GAME_MANAGER && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCard
-              title="Applicants in Scouting"
-              value={tryouts.length}
-              subtitle="All registered titles"
+              title="Assigned Applicants"
+              value={gmTryouts.length}
+              subtitle={assignedGames.join(', ') || 'No games assigned'}
               icon={Swords}
               color="blue"
             />
             <StatCard
               title="Awaiting Evaluation"
-              value={pendingTryouts.length}
+              value={gmPendingTryouts.length}
               subtitle="Requires rating"
               icon={AlertCircle}
               color="amber"
             />
             <StatCard
               title="Signed to Rosters"
-              value={tryouts.filter(t => t.status === 'Accepted').length}
-              subtitle="Official Varsity"
+              value={gmTryouts.filter(t => t.status === 'Selected').length}
+              subtitle="Assigned divisions"
               icon={Trophy}
               color="emerald"
             />
@@ -319,15 +494,15 @@ const DashboardPage = () => {
           {/* Game Titles Breakdown Cards */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900 font-display uppercase tracking-wider mb-3">
-              Competitive Scouting Pipeline by Title
+              Assigned Games Scouting Pipeline ({assignedGames.join(', ')})
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {INITIAL_GAMES.map((game) => {
-                const gameApplicants = tryouts.filter((t) =>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {gmGames.map((game) => {
+                const gameApplicants = gmTryouts.filter((t) =>
                   t.game.toLowerCase().includes(game.name.toLowerCase())
                 );
-                const signedCount = gameApplicants.filter((t) => t.status === 'Accepted').length;
+                const signedCount = gameApplicants.filter((t) => t.status === 'Selected').length;
 
                 return (
                   <div
@@ -361,7 +536,7 @@ const DashboardPage = () => {
                   Pending Tryout Review Queue
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Candidates waiting for Game Manager mechanical and communication scoring.
+                  Candidates in your assigned games waiting for evaluation.
                 </p>
               </div>
               <Link to="/tryouts" className="text-xs text-blue-600 hover:text-blue-700 font-mono font-medium">
@@ -370,28 +545,34 @@ const DashboardPage = () => {
             </div>
 
             <div className="space-y-2.5">
-              {pendingTryouts.slice(0, 4).map((t) => (
-                <div
-                  key={t.id}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-slate-900 font-display">
-                      {t.applicantName} <span className="text-blue-600">[{t.ign}]</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {t.game} • {t.rank} • Role: {t.primaryRole}
-                    </div>
-                  </div>
-
-                  <Link
-                    to="/tryouts"
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display uppercase tracking-wider transition-all shadow-2xs"
-                  >
-                    Evaluate
-                  </Link>
+              {gmPendingTryouts.length === 0 ? (
+                <div className="p-4 text-center text-xs text-slate-400">
+                  No pending tryouts in your assigned games.
                 </div>
-              ))}
+              ) : (
+                gmPendingTryouts.slice(0, 4).map((t) => (
+                  <div
+                    key={t.id}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 font-display">
+                        {t.applicantName} <span className="text-blue-600">[{t.ign}]</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {t.game} • {t.rank} • Role: {t.primaryRole}
+                      </div>
+                    </div>
+
+                    <Link
+                      to="/tryouts"
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold font-display uppercase tracking-wider transition-all shadow-2xs"
+                    >
+                      Evaluate
+                    </Link>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -402,7 +583,7 @@ const DashboardPage = () => {
           ========================================================================= */}
       {role === ROLES.FINANCE_OFFICER && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatCard
               title="Net Treasury Balance"
               value={`₱${netTreasury.toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
@@ -412,8 +593,8 @@ const DashboardPage = () => {
             />
             <StatCard
               title="Dues Collected"
-              value={`₱${(paidDuesCount * 200).toLocaleString()}`}
-              subtitle={`${paidDuesCount} paid • ${unpaidDuesCount} unpaid`}
+              value={`₱${duesCollectedAmount.toLocaleString()}`}
+              subtitle={`${paidDuesCount} paid • ${pendingDuesCount} pending • ${unpaidDuesCount} unpaid`}
               icon={TrendingUp}
               trend={`${Math.round((paidDuesCount / (totalMembers || 1)) * 100)}%`}
               color="emerald"
@@ -441,7 +622,7 @@ const DashboardPage = () => {
                 Semester Membership Dues Collection Target
               </span>
               <span className="text-xs font-mono text-blue-600 font-bold">
-                ₱{(paidDuesCount * 200).toLocaleString()} / ₱{(totalMembers * 200).toLocaleString()}
+                ₱{duesCollectedAmount.toLocaleString()} / ₱{expectedDuesTotal.toLocaleString()}
               </span>
             </div>
 
@@ -511,9 +692,6 @@ const DashboardPage = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
             {/* Member Digital ID Card */}
             <div className="lg:col-span-1 space-y-2">
-              <span className="text-xs font-bold text-slate-500 uppercase font-display px-1">
-                Your Academy Varsity Pass
-              </span>
               <DigitalMemberCard user={user} />
             </div>
 
@@ -550,6 +728,31 @@ const DashboardPage = () => {
                     </Link>
                   </div>
                 )}
+              </div>
+
+              {/* Member Personal Stats */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <StatCard
+                  title="Events Attended"
+                  value={myAttendance.length}
+                  subtitle={`${activeEvents.length} active sessions`}
+                  icon={QrCode}
+                  color="blue"
+                />
+                <StatCard
+                  title="My Tryouts"
+                  value={myTryouts.length}
+                  subtitle={myTryouts[0]?.status || 'No applications'}
+                  icon={Swords}
+                  color="purple"
+                />
+                <StatCard
+                  title="Dues Status"
+                  value={(user?.duesStatus || 'unpaid').toUpperCase()}
+                  subtitle="Semester 1"
+                  icon={Coins}
+                  color={user?.duesStatus === 'paid' ? 'emerald' : 'amber'}
+                />
               </div>
 
               {/* Tryout Status & Attendance Shortcuts */}
@@ -590,7 +793,7 @@ const DashboardPage = () => {
                     to="/attendance"
                     className="w-full py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold uppercase tracking-wider font-display text-center transition-all border border-slate-200 shadow-2xs"
                   >
-                    Open Camera Scanner
+                    Open My Attendance QR
                   </Link>
                 </div>
               </div>
@@ -598,6 +801,7 @@ const DashboardPage = () => {
           </div>
         </div>
       )}
+
     </div>
   );
 };

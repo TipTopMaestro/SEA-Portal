@@ -2,8 +2,10 @@ import React, { useState, useMemo } from 'react';
 import Modal from '../common/Modal';
 import { PDFViewer, PDFDownloadLink } from '@react-pdf/renderer';
 import FinancialReportPdf from './FinancePDFReport';
+import { portalService } from '../../services/portalService';
+import { useNotification } from '../../context/NotificationContext';
 import dnscLogo from '../../assets/dnscLogo.png';
-import { Download, FileText, Receipt, Coins } from 'lucide-react';
+import { Download, FileText, Receipt, Coins, FileSpreadsheet } from 'lucide-react';
 
 const FinancePDFModal = ({
   isOpen,
@@ -12,16 +14,32 @@ const FinancePDFModal = ({
   disbursements = [],
   events = []
 }) => {
+  const { showToast } = useNotification();
   const [reportType, setReportType] = useState('disbursements'); // 'disbursements' | 'inflows'
   const [eventId, setEventId] = useState('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [memberFilter, setMemberFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const selectedEvent = events.find((event) => event.id === eventId);
-  const eventInflows = eventId === 'all'
-    ? inflows
-    : inflows.filter((item) => eventId === 'unassigned' ? !item.eventId : item.eventId === eventId);
-  const eventDisbursements = eventId === 'all'
-    ? disbursements
-    : disbursements.filter((item) => eventId === 'unassigned' ? !item.eventId : item.eventId === eventId);
+
+  const applyFilters = (items, isDisbursement) =>
+    items.filter((item) => {
+      const matchesEvent =
+        eventId === 'all' ||
+        (eventId === 'unassigned' ? !item.eventId : item.eventId === eventId);
+      const itemDate = (item.requestDate || item.date || '').split(' ')[0];
+      const matchesFrom = !dateFrom || itemDate >= dateFrom;
+      const matchesTo = !dateTo || itemDate <= dateTo;
+      const actor = (isDisbursement ? item.requestedBy : item.recordedBy || '') + ' ' + (item.source || item.title || '');
+      const matchesMember = !memberFilter.trim() || actor.toLowerCase().includes(memberFilter.trim().toLowerCase());
+      const matchesStatus = !isDisbursement || statusFilter === 'all' || item.status === statusFilter;
+      return matchesEvent && matchesFrom && matchesTo && matchesMember && matchesStatus;
+    });
+
+  const eventInflows = applyFilters(inflows, false);
+  const eventDisbursements = applyFilters(disbursements, true);
 
   const mappedDisbursements = useMemo(
     () =>
@@ -109,9 +127,9 @@ const FinancePDFModal = ({
     >
       <div className="space-y-4">
         {/* Report Type Selector & Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+        <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
           {/* Tab Selector */}
-          <div className="flex items-center gap-1.5 p-1 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white rounded-xl border border-slate-200 shadow-2xs">
             <button
               type="button"
               onClick={() => setReportType('disbursements')}
@@ -149,24 +167,101 @@ const FinancePDFModal = ({
             <option value="unassigned">General / Unassigned</option>
           </select>
 
-          {/* Download Button */}
-          <PDFDownloadLink
-            document={doc}
-            fileName={reportConfig.fileName}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600 text-white font-semibold font-display tracking-wider uppercase text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-          >
-            {({ loading }) => (
-              <>
-                <Download className="w-3.5 h-3.5" />
-                <span>{loading ? 'Compiling PDF...' : 'Download Official PDF'}</span>
-              </>
-            )}
-          </PDFDownloadLink>
+          {/* Download Buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!reportConfig.items.length) {
+                  showToast('No filtered records to export.', 'warning');
+                  return;
+                }
+                portalService.exportToExcel(
+                  `DNSC_${reportType}_report`,
+                  reportConfig.eventTitle,
+                  [
+                    { key: 'date', label: 'Date' },
+                    { key: 'particulars', label: 'Particulars' },
+                    { key: 'orNumber', label: 'OR / Ref #' },
+                    { key: 'quantity', label: 'Qty' },
+                    { key: 'amount', label: 'Amount (PHP)' },
+                  ],
+                  reportConfig.items
+                );
+                showToast(`Exported ${reportConfig.items.length} filtered rows to Excel!`, 'success');
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold font-display tracking-wider uppercase text-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Excel (.xls)</span>
+            </button>
+
+            <PDFDownloadLink
+              document={doc}
+              fileName={reportConfig.fileName}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600 text-white font-semibold font-display tracking-wider uppercase text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+            >
+              {({ loading }) => (
+                <>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{loading ? 'Compiling PDF...' : 'Download PDF'}</span>
+                </>
+              )}
+            </PDFDownloadLink>
+          </div>
+        </div>
+
+        {/* Date, Member, and Status Filters */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+          <div>
+            <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">Date From</label>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">Date To</label>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">Member / Officer</label>
+            <input
+              type="text"
+              value={memberFilter}
+              onChange={(e) => setMemberFilter(e.target.value)}
+              placeholder="Filter name..."
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">Transaction Status</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              disabled={reportType !== 'disbursements'}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs disabled:opacity-50"
+            >
+              <option value="all">All Statuses</option>
+              <option value="submitted">Pending Review</option>
+              <option value="finance_approved">Finance Verified</option>
+              <option value="executive_signed">Executive Signed</option>
+              <option value="disbursed">Disbursed</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
         </div>
 
         {/* Current Document Subtitle Bar */}
         <div className="flex items-center justify-between px-2 text-xs text-slate-500 font-mono">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <FileText className="w-3.5 h-3.5 text-blue-600" />
             <span className="font-semibold text-slate-700">
               {reportConfig.eventTitle} • {reportConfig.items.length} Recorded Entries
@@ -176,9 +271,9 @@ const FinancePDFModal = ({
         </div>
 
         {/* PDF Viewer Container */}
-        <div className="w-full h-[580px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-inner">
+        <div className="w-full h-[60dvh] max-h-[580px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-inner">
           <PDFViewer
-            key={`${reportType}-${eventId}`}
+            key={`${reportType}-${eventId}-${dateFrom}-${dateTo}-${memberFilter}-${statusFilter}`}
             width="100%"
             height="100%"
             showToolbar={true}

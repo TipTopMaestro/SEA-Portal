@@ -13,12 +13,21 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
   const [paymentMethod, setPaymentMethod] = useState('GCash');
   const [refNumber, setRefNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [paymentProof, setPaymentProof] = useState(null);
 
   React.useEffect(() => {
-    if (targetUser) {
+    if (isOpen && targetUser) {
       setDuesStatus(targetUser.duesStatus || 'unpaid');
+      const latestPayment = portalService
+        .getMembershipPayments()
+        .find((p) => p.userId === targetUser.id || p.studentId === targetUser.studentId);
+      setPaymentProof(latestPayment || null);
+      setPaymentMethod(latestPayment?.paymentMethod || 'GCash');
+      setRefNumber(latestPayment?.referenceNo || '');
+    } else if (!targetUser) {
+      setPaymentProof(null);
     }
-  }, [targetUser]);
+  }, [isOpen, targetUser]);
 
   if (!targetUser) return null;
 
@@ -26,22 +35,11 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      portalService.updateUserDuesStatus(targetUser.id, duesStatus, currentOfficer);
-      
-      // If marking as paid, optionally record inflow
-      if (duesStatus === 'paid' && targetUser.duesStatus !== 'paid') {
-        portalService.addInflow(
-          {
-            category: 'Membership Dues',
-            source: `Semester Dues: ${targetUser.name} (${targetUser.studentId})`,
-            amount: 200,
-            paymentMethod,
-            referenceNo: refNumber || `MANUAL-${Date.now().toString().slice(-5)}`,
-            notes: `Verified by officer ${currentOfficer.name}`
-          },
-          currentOfficer
-        );
-      }
+      portalService.updateUserDuesStatus(targetUser.id, duesStatus, currentOfficer, {
+        paymentMethod,
+        referenceNo: refNumber,
+        amount: 200,
+      });
 
       showToast(`Updated dues status for ${targetUser.name} to ${duesStatus.toUpperCase()}`, 'success');
       onUpdated();
@@ -59,7 +57,7 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
       onClose={onClose}
       title="Update Membership Dues Status"
       subtitle={`Verify and update membership dues payment for ${targetUser.name}`}
-      maxWidth="max-w-md"
+      maxWidth="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
@@ -79,6 +77,58 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
               ₱200.00
             </span>
           </div>
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+          {paymentProof ? (
+            <>
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Submitted Payment Proof
+                </h4>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Compare the receipt amount and transaction number with the submitted details.
+                </p>
+                <p className="mt-1 text-[10px] text-slate-400">
+                  {paymentProof.paymentMethod} · Submitted {paymentProof.submittedAt}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="block text-[10px] uppercase text-slate-400">Reference</span>
+                  <span className="font-mono font-semibold text-slate-800">
+                    {paymentProof.referenceNo || 'Not provided'}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] uppercase text-slate-400">Amount</span>
+                  <span className="font-semibold text-slate-800">
+                    PHP {Number(paymentProof.amount || 0).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              {paymentProof.receiptUrl ? (
+                <div className="rounded-xl border border-slate-200 bg-white p-2">
+                  <img
+                    src={paymentProof.receiptUrl}
+                    alt={paymentProof.receiptName || 'Submitted payment receipt'}
+                    className="max-h-[50vh] w-full rounded-lg object-contain"
+                  />
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                    <span className="truncate">{paymentProof.receiptName || 'Receipt image'}</span>
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800">
+                  No receipt image was attached to this payment.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-slate-500">
+              No payment proof has been submitted for this member.
+            </p>
+          )}
         </div>
 
         <div>
@@ -137,7 +187,7 @@ const DuesUpdateModal = ({ isOpen, onClose, targetUser, onUpdated }) => {
           </>
         )}
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import dnscLogo from '../../assets/dnscLogo.png';
+import seaLogo from '../../assets/SEALOGO.jpg';
 import { ArrowRight, UserPlus } from 'lucide-react';
 import { INITIAL_GAMES } from '../../services/mockData';
 
@@ -82,8 +82,11 @@ const RegisterPage = () => {
     setSubmitting(true);
     try {
       const newUser = register(formData);
-      showToast(`Welcome to NexusSEA, ${newUser.ign}! Your student profile has been created.`, 'success');
-      navigate('/membership');
+      showToast(
+        `Registration submitted for ${newUser.ign}! An Administrator must approve your account before you can sign in.`,
+        'success'
+      );
+      navigate('/login');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -99,7 +102,7 @@ const RegisterPage = () => {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-2xl text-center z-10 mb-6">
         <div className="mx-auto w-14 h-14 rounded-2xl bg-white border border-slate-200 p-1.5 shadow-md shadow-blue-500/10 flex items-center justify-center">
-          <img src={dnscLogo} alt="DNSC Logo" className="w-full h-full object-contain" />
+          <img src={seaLogo} alt="DNSC Logo" className="w-full h-full object-contain" />
         </div>
         <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-wider">
           JOIN THE ACADEMY ROSTER
@@ -110,9 +113,9 @@ const RegisterPage = () => {
       </div>
 
       <div className="sm:mx-auto sm:w-full sm:max-w-2xl z-10">
-        <div className="bg-white py-8 px-6 sm:px-10 rounded-3xl border border-slate-200 shadow-xl relative">
+        <div className="bg-white py-6 px-4 sm:py-8 sm:px-10 rounded-3xl border border-slate-200 shadow-xl relative">
           <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-            <UserPlus className="w-6 h-6 text-blue-600" />
+            <UserPlus className="w-6 h-6 shrink-0 text-blue-600" />
             <div>
               <h3 className="text-lg font-bold text-slate-900 font-display">
                 Student Membership Registration

@@ -1,22 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { portalService } from '../services/portalService';
 import { INITIAL_USERS } from '../services/mockData';
+import {
+  ROLES,
+  ROLE_LABELS,
+  PERMISSIONS,
+  hasPermission,
+  getAssignedGamesForUser,
+} from '../config/permissions';
+
+export { ROLES, ROLE_LABELS, PERMISSIONS };
 
 const AuthContext = createContext();
-
-export const ROLES = {
-  EXECUTIVE: 'executive',
-  GAME_MANAGER: 'game_manager',
-  FINANCE_OFFICER: 'finance_officer',
-  MEMBER: 'member',
-};
-
-export const ROLE_LABELS = {
-  executive: 'Executive Officer',
-  game_manager: 'Game Manager',
-  finance_officer: 'Finance Officer',
-  member: 'General Member',
-};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -29,30 +24,15 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = (email, _password) => {
-    const users = portalService.getUsers();
-    // In demo environment, match by email or student ID
-    const found = users.find(
-      (u) =>
-        u.email.toLowerCase() === email.toLowerCase() ||
-        u.studentId.toLowerCase() === email.toLowerCase() ||
-        u.ign.toLowerCase() === email.toLowerCase()
-    );
-
-    if (!found) {
-      throw new Error('Invalid credentials. Check your email, IGN, or Student ID.');
-    }
-
-    portalService.setCurrentUser(found);
+  const login = (email, password) => {
+    const found = portalService.loginUser(email, password);
     setUser(found);
     return found;
   };
 
   const register = (userData) => {
-    const newUser = portalService.registerUser(userData);
-    portalService.setCurrentUser(newUser);
-    setUser(newUser);
-    return newUser;
+    // Self-registration creates a pending account awaiting admin approval
+    return portalService.registerUser(userData);
   };
 
   const logout = () => {
@@ -60,10 +40,12 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  // Quick switch for reviewers & evaluators to test all 4 RBAC levels
+  // Quick switch for reviewers & evaluators to test all RBAC levels
   const switchRole = (targetRole) => {
     const users = portalService.getUsers();
-    let targetUser = users.find((u) => u.role === targetRole);
+    let targetUser = users.find(
+      (u) => u.role === targetRole && (u.accountStatus || 'approved') === 'approved'
+    );
     if (!targetUser) {
       targetUser = INITIAL_USERS.find((u) => u.role === targetRole);
     }
@@ -76,8 +58,11 @@ export const AuthProvider = ({ children }) => {
   const refreshUser = () => {
     if (user) {
       const refreshed = portalService.getUserById(user.id);
-      if (refreshed) {
+      if (refreshed && (refreshed.accountStatus || 'approved') === 'approved') {
         setUser({ ...refreshed });
+      } else {
+        portalService.setCurrentUser(null);
+        setUser(null);
       }
     }
   };
@@ -89,10 +74,12 @@ export const AuthProvider = ({ children }) => {
 
   const hasAnyRole = (roles = []) => {
     if (!user) return false;
-    // Executive has super-admin permissions across modules unless specifically restricted
-    if (user.role === ROLES.EXECUTIVE) return true;
     return roles.includes(user.role);
   };
+
+  const can = (permission) => hasPermission(user, permission);
+
+  const assignedGames = getAssignedGamesForUser(user);
 
   const value = {
     user,
@@ -106,8 +93,11 @@ export const AuthProvider = ({ children }) => {
     refreshUser,
     hasRole,
     hasAnyRole,
+    can,
+    assignedGames,
     ROLES,
     ROLE_LABELS,
+    PERMISSIONS,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
