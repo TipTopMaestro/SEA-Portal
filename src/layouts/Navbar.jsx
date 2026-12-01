@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { portalService } from '../services/portalService';
 import RoleBadge from '../components/common/RoleBadge';
 import seaLogo from '../assets/SEALOGO.jpg';
@@ -9,11 +10,14 @@ import {
   X,
   ChevronDown,
   Bell,
-  CheckCheck
+  CheckCheck,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
   const { user, role, switchRole, ROLES } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -72,6 +76,16 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
 
       {/* Right: Notifications + Quick Role Switcher + User Info + Logout */}
       <div className="flex items-center gap-1.5 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 transition-colors hover:bg-slate-100"
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
+
         {/* In-App Notifications Bell */}
         <div className="sm:relative">
           <button
