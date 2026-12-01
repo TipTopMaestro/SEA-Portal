@@ -224,7 +224,7 @@ const Navbar = ({ toggleMobileSidebar, isMobileOpen }) => {
           <div className="flex items-center gap-1.5 sm:gap-3 sm:pl-2 sm:border-l sm:border-slate-200">
             <div className="hidden lg:flex min-w-0 max-w-48 flex-col text-right">
               <span className="text-xs font-bold text-slate-900 leading-tight font-display">
-                {user.ign ? `${user.ign} (${user.name})` : user.name}
+                {user.ign ? `${user.ign}` : user.name}
               </span>
               <span className="text-[10px] text-slate-500 font-mono">
                 {user.studentId}
