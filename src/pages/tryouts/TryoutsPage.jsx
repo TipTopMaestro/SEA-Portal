@@ -19,7 +19,6 @@ import {
   UserPlus,
   Star,
   Trophy,
-  ExternalLink,
   AlertCircle,
   SlidersHorizontal,
   CalendarDays,
@@ -416,7 +415,6 @@ const TryoutsPage = () => {
                       <div className={`mb-2 rounded-lg text-slate-600 ${isMember ? 'bg-slate-50 px-2 py-1.5 text-[10px]' : 'border border-slate-200 p-2.5 text-[11px]'}`}>
                         <div className="font-semibold text-slate-800">{event?.title || 'Tryout event'}</div>
                         <div className="mt-0.5">Schedule: {formatTryoutSchedule(event?.startsAt)}</div>
-                        {applicant.availability && <div>Availability: {applicant.availability}</div>}
                         {applicant.matchName && <div>Batch / match: {applicant.batchName || 'Unassigned'} / {applicant.matchName}</div>}
                         {applicant.matchResults && <div>Match result: {applicant.matchResults}</div>}
                       </div>
@@ -438,13 +436,8 @@ const TryoutsPage = () => {
                       )}
                     </div>
 
-                    {(!isMember || applicant.trackerUrl) && <div className="space-y-2 border-t border-slate-100 pt-2">
+                    {(canManageTryouts || mayEvaluate) && <div className="space-y-2 border-t border-slate-100 pt-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        {applicant.trackerUrl ? (
-                          <a href={applicant.trackerUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-blue-600">
-                            Player profile <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ) : <span />}
                         {canManageTryouts && (
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
                             {nextStatuses.length > 0 && (

@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { portalService } from '../../services/portalService';
 import { calculateWeightedScore, TRYOUT_GAME_CONFIG } from '../../services/tryoutConfig';
-import { ExternalLink, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 const EvaluationModal = ({ isOpen, onClose, tryout, onEvaluated }) => {
   const { user: evaluator } = useAuth();
@@ -73,17 +73,6 @@ const EvaluationModal = ({ isOpen, onClose, tryout, onEvaluated }) => {
             <strong className="text-2xl text-blue-700">{weightedScore}<span className="text-xs text-slate-400">/10</span></strong>
           </div>
         </div>
-
-        {tryout.trackerUrl && (
-          <a href={tryout.trackerUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700">
-            Open player profile <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        )}
-        {tryout.evidenceDataUrl && (
-          <a href={tryout.evidenceDataUrl} target="_blank" rel="noreferrer" className="block text-xs font-medium text-blue-600 hover:text-blue-700">
-            View supporting screenshot{tryout.evidenceName ? ` · ${tryout.evidenceName}` : ''}
-          </a>
-        )}
 
         <div className="space-y-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Game-specific rubric · 1–10</h3>

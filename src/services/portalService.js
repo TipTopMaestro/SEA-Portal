@@ -134,7 +134,6 @@ export const initializeStorage = () => {
         studentId: seededTryout.studentId,
         email: seededTryout.email,
         discord: seededTryout.discord,
-        trackerUrl: seededTryout.trackerUrl,
         eventId: 'tryout_event_val',
         currentRank: seededTryout.currentRank,
         peakRank: seededTryout.peakRank,
@@ -156,6 +155,24 @@ export const initializeStorage = () => {
       rec_01: { studentName: seededTryout.applicantName, ign: seededTryout.ign },
       rec_04: { studentName: seededTryout.applicantName, ign: seededTryout.ign },
     });
+  }
+  const storedTryouts = getStored(STORAGE_KEYS.TRYOUTS, INITIAL_TRYOUTS);
+  if (storedTryouts.some((tryout) =>
+    tryout.trackerUrl !== undefined ||
+    tryout.evidenceName !== undefined ||
+    tryout.evidenceDataUrl !== undefined ||
+    tryout.availability !== undefined ||
+    tryout.notes !== undefined
+  )) {
+    setStored(STORAGE_KEYS.TRYOUTS, storedTryouts.map((tryout) => {
+      const cleanedTryout = { ...tryout };
+      delete cleanedTryout.trackerUrl;
+      delete cleanedTryout.evidenceName;
+      delete cleanedTryout.evidenceDataUrl;
+      delete cleanedTryout.availability;
+      delete cleanedTryout.notes;
+      return cleanedTryout;
+    }));
   }
   // Ensure existing stored users have admin user & game manager assignedGames if upgraded from older cache
   try {
@@ -950,9 +967,9 @@ export const portalService = {
         throw new Error('Team members must be listed only once.');
       }
     }
-    const requiredFields = [data.ign, data.playerId, data.currentRank, data.peakRank, data.availability];
+    const requiredFields = [data.ign, data.playerId, data.currentRank, data.peakRank];
     if (requiredFields.some((value) => typeof value !== 'string' || !value.trim()) || !data.primaryRole) {
-      throw new Error('Complete all required player, rank, role, and availability fields.');
+      throw new Error('Complete all required player, rank, and role fields.');
     }
     const roles = TRYOUT_GAME_CONFIG[event.game]?.roles || [];
     if (!roles.includes(data.primaryRole) || (data.secondaryRole && !roles.includes(data.secondaryRole))) {
@@ -960,13 +977,6 @@ export const portalService = {
     }
     if (event.game === 'Call of Duty: Mobile' && data.gameMode !== 'Multiplayer') {
       throw new Error('CODM tryouts currently support Multiplayer only.');
-    }
-    if (data.evidenceDataUrl && (
-      typeof data.evidenceDataUrl !== 'string' ||
-      !data.evidenceDataUrl.startsWith('data:image/') ||
-      data.evidenceDataUrl.length > 1_500_000
-    )) {
-      throw new Error('Evidence must be an image no larger than 1 MB.');
     }
     const tryouts = portalService.getTryouts();
     const hasDuplicate = tryouts.some((tryout) =>
@@ -998,12 +1008,7 @@ export const portalService = {
       secondaryRole: data.secondaryRole || '',
       gameMode: data.gameMode || '',
       preferredCharacter: data.preferredCharacter || '',
-      trackerUrl: data.trackerUrl || '',
-      availability: data.availability.trim(),
       competitiveExperience: data.competitiveExperience?.trim() || '',
-      evidenceName: data.evidenceName || '',
-      evidenceDataUrl: data.evidenceDataUrl || '',
-      notes: data.notes || '',
       status: 'Submitted',
       appliedDate: new Date().toISOString().split('T')[0],
       scores: null,
@@ -1228,6 +1233,9 @@ export const portalService = {
     if (!roster) throw new Error('Roster proposal not found.');
     const event = getTryoutEvent(roster.eventId);
     if (!event) throw new Error('Tryout event not found.');
+    if (manager?.role !== 'game_manager') {
+      throw new Error('Only a Game Manager can edit roster drafts.');
+    }
     assertGameManager(manager, roster.game);
     if (roster.status !== 'Draft') throw new Error('Only draft rosters can be edited.');
     const updatedRoster = addRosterRevision({

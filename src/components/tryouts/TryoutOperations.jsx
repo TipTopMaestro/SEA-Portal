@@ -131,6 +131,9 @@ const TryoutOperations = ({
 
   const saveDraft = () => {
     const data = rosterData();
+    if (!draftId && !canManage) {
+      throw new Error('Only Game Managers can create roster drafts.');
+    }
     const saved = draftId
       ? portalService.updateRosterDraft(draftId, data, currentUser)
       : portalService.createRosterProposal(data, currentUser);
@@ -158,6 +161,19 @@ const TryoutOperations = ({
       portalService.submitRosterProposal(id, currentUser);
       setDraftId('');
       resetDraft(selectedEventId);
+      onRefresh();
+      showToast('Roster submitted for executive approval.', 'success');
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const handleSubmitDraft = (rosterId) => {
+    setWorking(true);
+    try {
+      portalService.submitRosterProposal(rosterId, currentUser);
       onRefresh();
       showToast('Roster submitted for executive approval.', 'success');
     } catch (error) {
@@ -325,7 +341,6 @@ const TryoutOperations = ({
                             <th className="px-3 py-2">Rank</th>
                             <th className="px-3 py-2">Player</th>
                             <th className="px-3 py-2">Preferred role</th>
-                            <th className="px-3 py-2">Availability</th>
                             <th className="px-3 py-2">Weighted score</th>
                             <th className="px-3 py-2">Evaluation criteria</th>
                           </tr>
@@ -336,7 +351,6 @@ const TryoutOperations = ({
                               <td className="px-3 py-2 font-mono text-slate-500">#{index + 1}</td>
                               <td className="px-3 py-2 font-semibold text-slate-800">{candidate.memberName || candidate.ign}</td>
                               <td className="px-3 py-2 text-slate-600">{candidate.primaryRole}</td>
-                              <td className="px-3 py-2 text-slate-600">{candidate.availability || 'Not provided'}</td>
                               <td className="px-3 py-2 font-bold text-blue-700">{getTryoutScore(candidate) ?? '—'}/10</td>
                               <td className="px-3 py-2">
                                 <details>
@@ -417,7 +431,7 @@ const TryoutOperations = ({
                     </select>
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-600">Team composition, synergy, and availability notes</span>
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-600">Team composition and synergy notes</span>
                     <textarea
                       rows={2}
                       value={synergyNotes}
@@ -431,9 +445,11 @@ const TryoutOperations = ({
                     <button disabled={working} onClick={handleSaveDraft} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>
                       {working ? 'Saving...' : 'Save draft'}
                     </button>
-                    <button disabled={working} onClick={handleSubmitRoster} className={`${buttonClass} inline-flex items-center gap-1 bg-indigo-600 text-white hover:bg-indigo-500`}>
-                      <Send className="h-3 w-3" /> Submit for approval
-                    </button>
+                    {canManage && (
+                      <button disabled={working} onClick={handleSubmitRoster} className={`${buttonClass} inline-flex items-center gap-1 bg-indigo-600 text-white hover:bg-indigo-500`}>
+                        <Send className="h-3 w-3" /> Submit for approval
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -442,7 +458,16 @@ const TryoutOperations = ({
           {proposals.filter((proposal) => proposal.status === 'Draft').map((proposal) => (
             <div key={proposal.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs">
               <span><strong>{proposal.teamName}</strong> · {proposal.game} · Draft</span>
-              <button onClick={() => editDraft(proposal)} className={`${buttonClass} bg-slate-100 text-slate-700`}>Edit draft</button>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => editDraft(proposal)} className={`${buttonClass} bg-slate-100 text-slate-700`}>Edit draft</button>
+                <button
+                  disabled={working}
+                  onClick={() => handleSubmitDraft(proposal.id)}
+                  className={`${buttonClass} bg-indigo-600 text-white hover:bg-indigo-500`}
+                >
+                  {working ? 'Submitting...' : 'Submit for approval'}
+                </button>
+              </div>
             </div>
           ))}
         </section>

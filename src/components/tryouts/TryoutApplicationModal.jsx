@@ -24,13 +24,8 @@ const initialForm = (user) => ({
   secondaryRole: '',
   gameMode: 'Multiplayer',
   preferredCharacter: '',
-  availability: '',
   competitiveExperience: '',
-  trackerUrl: '',
-  evidenceName: '',
-  evidenceDataUrl: '',
   teamMembers: '',
-  notes: '',
 });
 
 const inputClass = 'w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20';
@@ -92,24 +87,6 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated, initialEventId = '
     if (errors[name]) setErrors((previous) => ({ ...previous, [name]: '' }));
   };
 
-  const handleEvidence = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/') || file.size > 1024 * 1024) {
-      showToast('Choose an image no larger than 1 MB.', 'warning');
-      event.target.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => setFormData((previous) => ({
-      ...previous,
-      evidenceName: file.name,
-      evidenceDataUrl: String(reader.result || ''),
-    }));
-    reader.onerror = () => showToast('Unable to read the selected evidence file.', 'error');
-    reader.readAsDataURL(file);
-  };
-
   const validate = () => {
     const nextErrors = {};
     if (!formData.eventId) nextErrors.eventId = 'Select an open tryout event.';
@@ -118,7 +95,6 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated, initialEventId = '
     if (!formData.currentRank.trim()) nextErrors.currentRank = 'Current rank is required.';
     if (!formData.peakRank.trim()) nextErrors.peakRank = 'Peak rank is required.';
     if (!formData.primaryRole) nextErrors.primaryRole = 'Choose a preferred role.';
-    if (!formData.availability.trim()) nextErrors.availability = 'Availability is required.';
     if (formData.type === 'team') {
       const players = formData.teamMembers.split(',').map((member) => member.trim()).filter(Boolean);
       const event = events.find((item) => item.id === formData.eventId);
@@ -283,15 +259,6 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated, initialEventId = '
               <input id="tryout-character" name="preferredCharacter" value={formData.preferredCharacter} onChange={handleChange} className={inputClass} />
             </div>
           )}
-          <div>
-            <label className={labelClass} htmlFor="tryout-availability">Availability</label>
-            <input id="tryout-availability" name="availability" value={formData.availability} onChange={handleChange} placeholder="Days and times available" className={`${inputClass} ${errors.availability ? 'border-rose-500' : ''}`} />
-            {errors.availability && <p className="mt-1 text-[11px] text-rose-600">{errors.availability}</p>}
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="tryout-profile-url">Player profile / tracker URL</label>
-            <input id="tryout-profile-url" name="trackerUrl" type="url" value={formData.trackerUrl} onChange={handleChange} className={inputClass} />
-          </div>
         </div>
 
         {formData.type === 'team' && (
@@ -302,21 +269,9 @@ const TryoutApplicationModal = ({ isOpen, onClose, onCreated, initialEventId = '
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className={labelClass} htmlFor="tryout-experience">Competitive experience</label>
-            <textarea id="tryout-experience" name="competitiveExperience" rows={2} value={formData.competitiveExperience} onChange={handleChange} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="tryout-evidence">Supporting screenshot</label>
-            <input id="tryout-evidence" type="file" accept="image/*" onChange={handleEvidence} className={`${inputClass} file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2 file:py-1 file:text-[11px]`} />
-            <p className="mt-1 text-[10px] text-slate-500">{formData.evidenceName || 'Optional image, up to 1 MB.'}</p>
-          </div>
-        </div>
-
         <div>
-          <label className={labelClass} htmlFor="tryout-notes">Additional notes</label>
-          <textarea id="tryout-notes" name="notes" rows={2} value={formData.notes} onChange={handleChange} className={inputClass} />
+          <label className={labelClass} htmlFor="tryout-experience">Competitive experience</label>
+          <textarea id="tryout-experience" name="competitiveExperience" rows={2} value={formData.competitiveExperience} onChange={handleChange} className={inputClass} />
         </div>
 
         <div className="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-3 sm:flex-row">

@@ -229,8 +229,6 @@ export const INITIAL_TRYOUTS = [
     peakRank: 'Ascendant 2',
     primaryRole: 'Duelist (Jett/Reyna)',
     secondaryRole: 'Initiator (Sova)',
-    trackerUrl: '',
-    notes: 'Aggressive entry fragger, collegiate tournament experience in high school.',
     status: 'Shortlisted', // Pending, Under Review, Shortlisted, Scheduled, Accepted, Rejected
     appliedDate: '2026-11-10',
     scores: {
@@ -259,8 +257,6 @@ export const INITIAL_TRYOUTS = [
     peakRank: 'Mythical Immortal (112 Stars)',
     primaryRole: 'Full 5-Man Roster',
     secondaryRole: 'Roam / Jungler Synergy',
-    trackerUrl: 'https://mlbb.gg/teams/dnsc-eclipse',
-    notes: 'Established chemistry for 8 months. Local barangay tournament champions.',
     status: 'Scheduled',
     appliedDate: '2026-11-11',
     scores: {
@@ -288,8 +284,6 @@ export const INITIAL_TRYOUTS = [
     peakRank: 'Emerald 1',
     primaryRole: 'Mid Laner (Ahri, Syndra)',
     secondaryRole: 'Support (Nami, Lulu)',
-    trackerUrl: 'https://u.gg/lol/profile/ph/starlight',
-    notes: 'Wants to improve wave management and shotcalling in team environments.',
     status: 'Under Review',
     appliedDate: '2026-11-12',
     scores: null,
@@ -311,8 +305,6 @@ export const INITIAL_TRYOUTS = [
     peakRank: 'Legendary (12,400 pts)',
     primaryRole: 'Slayer / SMG (QQ9)',
     secondaryRole: 'Anchor / AR',
-    trackerUrl: '',
-    notes: 'Fast reaction time, reliable Hardpoint hold.',
     status: 'Accepted',
     appliedDate: '2026-11-05',
     scores: {
@@ -340,8 +332,6 @@ export const INITIAL_TRYOUTS = [
     peakRank: 'Tekken Emperor (Reina/Jin)',
     primaryRole: 'FGC Soloist',
     secondaryRole: 'Mishima Specialist',
-    trackerUrl: '',
-    notes: 'Top 8 finisher in Southern Mindanao Regional FGC Cup.',
     status: 'Shortlisted',
     appliedDate: '2026-11-08',
     scores: {
